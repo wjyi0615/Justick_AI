@@ -44,6 +44,30 @@ flowchart LR
 
 [기존 README 보관본](docs/legacy-readme.md) · [기말 발표 자료](week15_%EA%B8%B0%EB%A7%90%EB%B0%9C%ED%91%9C_%EB%86%8D%EC%82%B0%EB%AC%BC%20%EA%B0%80%EA%B2%A9%20%EC%98%88%EC%B8%A1%20%EC%84%9C%EB%B9%84%EC%8A%A4.pdf)
 
+## 2026년 통합 재구현: Justick Integrated Demo
+
+기존 팀 서비스의 데이터 수집·예측·API·웹·배포 구조를 참고하여 독립 실행형 데모를 새로 작성했습니다. 원본 팀원 코드는 복제하지 않았으며 위 저장소에 원래 기여를 명시합니다.
+
+```bash
+docker compose up --build
+```
+
+실행 후 [http://localhost:8080](http://localhost:8080)에서 과거 가격 조회, 1·7·28일 예측, 모델 평가와 실행 이력을 확인할 수 있습니다.
+
+```mermaid
+flowchart LR
+    A[Historical CSV] --> B[Batch / ML Pipeline]
+    B --> C[SQLite / Artifacts]
+    C --> D[FastAPI]
+    D --> E[Nginx / React]
+```
+
+- [app/](app/README.md): 배치, API, React, Docker/Nginx, 선택적 systemd 타이머
+- [rebuild/](rebuild/README.md): 시계열 검증, 모델 학습, 실험 메타데이터 및 선택적 MLflow
+- 원본 연구 파일과 팀 프로젝트 링크는 그대로 보존
+
+새 백엔드는 FastAPI/SQLite이며 원래 Spring/MySQL 구현과 다릅니다. 실시간 크롤러, 소매가격·날씨, 기존 UI와 온라인 EWC 업데이트는 재현하지 않았습니다. 신규 CSV를 넣어 배치 재실행은 가능하지만, 현재 시장 예측 서비스로 검증된 것이 아닙니다.
+
 ## 2026년 재구현: Reproducible ML Pipeline
 
 기존 노트북 및 서비스 코드는 보존하고, 과거 데이터를 이용해 별도의 재현 가능한 오프라인 학습 파이프라인을 추가했습니다. 기존 LSTM/EWC 배포 모델의 동일한 재구현이 아니라, 데이터 누수 방지와 실험 추적을 검증하기 위한 새로운 기준 구현입니다.

@@ -1,0 +1,52 @@
+name: Integrated Justick
+on:
+  pull_request:
+    paths:
+      - 'app/**'
+      - 'rebuild/**'
+      - 'compose.yaml'
+      - '.github/workflows/integrated-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    env:
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r app/requirements.txt
+      - run: python -m pytest rebuild/tests app/tests -q
+      - name: All crops and grades historical replay
+        run: python -m app.backend.batch
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose config -q
+      - run: docker compose up --build -d
+      - name: Check web and proxy
+        run: |
+          curl --fail --retry 20 --retry-connrefused --retry-delay 3 http://localhost:8080/
+          curl --fail http://localhost:8080/api/health
+          curl --fail http://localhost:8080/api/forecast/cabbage/HIGH
+      - if: always()
+        run: docker compose logs --tail 100
+      - if: always()
+        run: docker compose down -v
