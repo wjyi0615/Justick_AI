@@ -101,6 +101,15 @@ python -m app.backend.batch --source-dir app-state/market
 
 이 값은 2025년 농넷 기반 `data/Data_250610` 스냅샷과 집계 기준이 달라 같은 날짜라도 값이 다릅니다. 두 출처를 한 시계열에 섞지 않습니다. 개발계정 일일 호출 한도는 10,000건이고, 전체 백필은 품목·일자당 1회 이상 호출하므로 이틀 이상 나눠 실행해야 합니다.
 
+## 매일 자동 갱신 (GitHub Actions + Pages)
+
+`.github/workflows/daily-site.yml`이 매일 06:31(KST)에 실행됩니다. 최근 7일치 정산 데이터를 받아 `market-data` 브랜치에 쌓고, 12개 품목·등급을 학습한 뒤, 프론트를 정적 사이트로 빌드해 GitHub Pages에 배포합니다. 사이트는 FastAPI 응답을 그대로 JSON 파일로 내보낸 것을 읽습니다(`app/backend/export_static.py`). 서버는 필요 없습니다. 수집이나 학습이 실패하면 배포하지 않으므로 이전 사이트가 그대로 남습니다.
+
+처음 한 번 필요한 설정:
+1. Settings → Secrets and variables → Actions에 `DATA_GO_KR_KEY` 등록
+2. Settings → Pages → Source를 **GitHub Actions**로 설정
+3. Actions → Daily data and site → Run workflow로 백필. 일일 호출 한도 때문에 `publish`를 끄고 기간을 나눠 실행합니다(예: 2018-01-01~2021-12-31, 다음 날 2022-01-01~어제). 마지막 실행에서 `publish`를 켭니다.
+
 ## 2026년 재구현: Reproducible ML Pipeline
 
 기존 노트북 및 서비스 코드는 보존하고, 과거 데이터를 이용해 별도의 재현 가능한 오프라인 학습 파이프라인을 추가했습니다. 기존 LSTM/EWC 배포 모델의 동일한 재구현이 아니라, 데이터 누수 방지와 실험 추적을 검증하기 위한 새로운 기준 구현입니다.

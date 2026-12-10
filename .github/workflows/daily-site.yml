@@ -1,0 +1,95 @@
+name: Daily data and site
+on:
+  schedule:
+    - cron: '31 21 * * *'  # 06:31 KST
+  workflow_dispatch:
+    inputs:
+      start:
+        description: 'First settlement date to fetch (YYYY-MM-DD). Default: 7 days ago'
+        required: false
+      end:
+        description: 'Last settlement date to fetch (YYYY-MM-DD). Default: yesterday'
+        required: false
+      publish:
+        description: 'Train and deploy the site after fetching'
+        type: boolean
+        default: true
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: daily-site
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    env:
+      OMP_NUM_THREADS: '2'
+      TZ: Asia/Seoul
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out market data branch
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if git fetch --depth=1 origin market-data; then
+            git worktree add market FETCH_HEAD
+            git -C market switch -c market-data
+          else
+            git worktree add --orphan -b market-data market
+          fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r app/requirements.txt
+      - name: Fetch Garak settlements
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+          START: ${{ inputs.start }}
+          END: ${{ inputs.end }}
+        run: |
+          python -m app.ingest.kat_sale --out-dir market \
+            --start "${START:-$(date -d '7 days ago' +%F)}" --end "${END:-$(date -d yesterday +%F)}"
+      - name: Save market data
+        working-directory: market
+        run: |
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "data: Garak settlements through $(date -d yesterday +%F)"
+            git push origin market-data
+          fi
+      - name: Train and publish
+        if: ${{ github.event_name == 'schedule' || inputs.publish }}
+        run: JUSTICK_STATE=state python -m app.backend.batch --source-dir market
+      - uses: actions/setup-node@v4
+        if: ${{ github.event_name == 'schedule' || inputs.publish }}
+        with:
+          node-version: '22'
+      - name: Build static site
+        if: ${{ github.event_name == 'schedule' || inputs.publish }}
+        working-directory: app/frontend
+        env:
+          VITE_STATIC: '1'
+          VITE_DATA_SOURCE: katSale
+        run: |
+          npm install --no-audit --no-fund
+          npx vite build --base="/${{ github.event.repository.name }}/"
+          cp dist/index.html dist/404.html
+      - name: Export API responses
+        if: ${{ github.event_name == 'schedule' || inputs.publish }}
+        run: python -m app.backend.export_static --db state/justick.db --out app/frontend/dist
+      - uses: actions/upload-pages-artifact@v3
+        if: ${{ github.event_name == 'schedule' || inputs.publish }}
+        with:
+          path: app/frontend/dist
+  deploy:
+    needs: build
+    if: ${{ github.event_name == 'schedule' || inputs.publish }}
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
