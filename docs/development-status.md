@@ -19,11 +19,11 @@ Verified locally on 2026-12-10:
 - Eight images and the NotoSansKR font match original `Justick_front` commit `f2a2d37b2ba0b5f41f856779318c5d165fc1bc1e` byte for byte. Font license bundled.
 - Original and integrated UI rendered at the same 1440px viewport for visual comparison. Weather/retail unavailable labels and historical date notices intentionally differ.
 
-Remote CI and merge are pending for this new branch. PR #3's earlier successful checks do not verify this implementation. Docker Compose is covered by the new PR CI; local verification used Vite plus FastAPI.
+Implementation and local verification commit: [`1182b1f`](https://github.com/wjyi0615/Justick_AI/commit/1182b1f0b8f23e5137659a95194b4aa45f650393). [PR #4](https://github.com/wjyi0615/Justick_AI/pull/4) records the current CI/merge state and exact workflow run links. Check its latest head before continuing; PR #3's checks do not verify this implementation. Docker Compose is covered by PR CI; local verification used Vite plus FastAPI.
 
 ## Next steps
 
-- Verify the original React + Vite UI PR CI, then merge with its exact head SHA. The earlier approximate frontend PR #3 should not be applied over this implementation.
+- Start subsequent work from the main commit containing PR #4 after all required checks pass. The earlier approximate frontend PR #3 should not be applied over this implementation.
 - LSTM and DLinear adapters, EWC evaluation, verified MLflow integration, lineage, registry and serving. AI agents remain out of scope.
 - Start each new branch from updated main; merge only after all CI checks pass.
 - Main protection still requires owner settings (connector administration returned 403).
