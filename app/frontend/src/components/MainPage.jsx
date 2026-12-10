@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCloud } from '@fortawesome/free-solid-svg-icons';
 import { produce, extraProduce, grades, detailPath } from '../data/produce';
-import { getJSON } from '../lib/api';
+import { asset, getJSON } from '../lib/api';
 import PriceCard from './PriceCard';
 import SearchForm from './SearchForm';
 import {
@@ -34,7 +34,7 @@ export default function MainPage() {
       <SearchForm />
       <CategoryWrapper aria-label="농산물 품목">
         {produce.map(item => <CategoryCircle as={Link} to={detailPath(item, grade)} key={item.key}>
-          <img src={`/icons/${item.name}컬.png`} alt="" width="100" height="100" style={{ marginBottom: '8px' }} />
+          <img src={asset(`icons/${item.name}컬.png`)} alt="" width="100" height="100" style={{ marginBottom: '8px' }} />
           <CategoryText>{item.name}</CategoryText>
         </CategoryCircle>)}
       </CategoryWrapper>
@@ -63,7 +63,7 @@ export default function MainPage() {
         </WeatherTopBox>
         <WeatherBottomBox as="a" href="https://temp.garak.co.kr/price/OZViewer.do?R010680=10&R010690=10&R010700=10" target="_blank" rel="noopener noreferrer">
           <div className="bottom-text-box"><div className="bottom-title">실시간 경매 결과</div><div className="bottom-subtitle">오늘의 실시간 경매 결과를<br /> 바로 확인해보세요</div></div>
-          <img src="/icons/경매.png" alt="경매 아이콘" width="160" height="160" />
+          <img src={asset('icons/경매.png')} alt="경매 아이콘" width="160" height="160" />
         </WeatherBottomBox>
       </div>
     </CardSectionWithWeather>
