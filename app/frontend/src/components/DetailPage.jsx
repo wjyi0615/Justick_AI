@@ -7,6 +7,7 @@ import { PageWrapper, HeaderTitle, PeriodButtons, PeriodButton, GraphSection } f
 import PriceGraph from './PriceGraph';
 import ExperimentPanel from './ExperimentPanel';
 import RequestState from './RequestState';
+import { source } from '../data/source';
 
 function Detail({ item, grade }) {
   const navigate = useNavigate();
@@ -19,8 +20,8 @@ function Detail({ item, grade }) {
   const rows = recent.data || [];
   const latest = rows.at(-1);
   const cards = [
-    { key: 'price', title: '가락시장 도매가격', unit: `(${item.unit} 상품 기준)`, org: '농넷', value: money(latest?.price), delta: change(latest?.price, rows.at(-2)?.price) },
-    { key: 'intake', title: '가락시장 반입량', unit: '(원본 데이터 단위)', org: '농넷', value: number(latest?.intake), delta: change(latest?.intake, rows.at(-2)?.intake) },
+    { key: 'price', title: '가락시장 도매가격', unit: `(${item.unit} 상품 기준)`, org: source.org, value: money(latest?.price), delta: change(latest?.price, rows.at(-2)?.price) },
+    { key: 'intake', title: '가락시장 반입량', unit: `(${source.intakeUnit})`, org: source.org, value: number(latest?.intake), delta: change(latest?.intake, rows.at(-2)?.intake) },
     { key: 'retail', title: '소매가격', unit: '소매가격 미연동', org: 'KAMIS', value: '—' },
   ];
   return <PageWrapper>
@@ -46,11 +47,11 @@ function Detail({ item, grade }) {
       {metric === 'retail' ? <div className="empty-chart" role="status">소매가격 데이터는 아직 연결되지 않았습니다.</div> : <>
         <RequestState request={series} empty={series.data?.length === 0} />
         {series.data?.length > 0 && <PriceGraph rows={series.data} forecast={forecast.data} metric={metric} period={period} />}
-        <p className="chart-note">{metric === 'price' ? '주·월별 가격은 관측일 평균입니다. 예측가는 일별 화면에서 1·7·28일 후 값만 표시합니다.' : '주·월별 반입량은 관측값의 합계입니다. 단위는 원본 데이터 기준입니다.'}</p>
+        <p className="chart-note">{metric === 'price' ? '주·월별 가격은 관측일 평균입니다. 예측가는 일별 화면에서 1·7·28일 후 값만 표시합니다.' : `주·월별 반입량은 관측값의 합계입니다. 단위: ${source.intakeUnit}.`}</p>
         {metric === 'price' && forecast.error && <RequestState request={forecast} />}
       </>}
     </GraphSection>
-    <p className="historical-note">과거 데이터 재현 · {latest?.label || '관측일 확인 중'} 기준 · 현재 시세 또는 실시간 예측이 아닙니다.</p>
+    <p className="historical-note">{source.note(latest?.label || '관측일 확인 중')}</p>
     <ExperimentPanel item={item} grade={grade} forecast={forecast} />
   </PageWrapper>;
 }

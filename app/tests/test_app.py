@@ -45,3 +45,16 @@ def test_real_data_batch(tmp_path):
         assert r.json()["versions"]["python"]
         assert r.json()["model_params"]["random_state"] == 42
         assert len(client.get("/api/series/cabbage/HIGH").json()) == 90
+
+
+def test_static_export_mirrors_api_responses(tmp_path):
+    from app.backend.export_static import export, frontend_urls, static_path
+    db = tmp_path / "demo.db"
+    publish(db, [bundle()])
+    out = tmp_path / "site"
+    assert export(db, out) == len(frontend_urls()) - 11  # only cabbage HIGH has a forecast
+    assert static_path("/api/series/cabbage/HIGH?period=daily&limit=2") == "api/series/cabbage/HIGH/period-daily_limit-2.json"
+    with TestClient(create_app(db)) as client:
+        for url in ("/api/series/cabbage/HIGH?period=daily&limit=2", "/api/forecast/cabbage/HIGH"):
+            assert json.loads((out / static_path(url)).read_text(encoding="utf-8")) == client.get(url).json()
+    assert not (out / static_path("/api/forecast/onion/HIGH")).exists()
