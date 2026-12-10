@@ -1,27 +1,27 @@
 # Development status — 2026-12-10
 
-Branch: `feat/reproducible-ml-pipeline` · [Draft PR #1](https://github.com/wjyi0615/Justick_AI/pull/1). Main remains unchanged by the reconstruction.
+Branch: `feat/reproducible-ml-pipeline` · [Draft PR #1](https://github.com/wjyi0615/Justick_AI/pull/1). Main is unchanged.
 
-## Confirmed baseline
+## Verified baseline
 
-Commit `a8694d6a1d093e4e8bb19027cefa8f95c25edf50`:
-- [Rebuild ML pipeline CI](https://github.com/wjyi0615/Justick_AI/actions/runs/48497465576): success.
-- [Integrated Justick CI](https://github.com/wjyi0615/Justick_AI/actions/runs/48497465795): backend tests, all 12 crop/grade historical runs, React build, Compose startup and HTTP smoke check passed.
+Commit `a8694d6`: [pipeline CI](https://github.com/wjyi0615/Justick_AI/actions/runs/48497465576) and [integrated CI](https://github.com/wjyi0615/Justick_AI/actions/runs/48497465795) passed, including all 12 series and Compose HTTP checks.
 
-## Current changes (Phase 1 evidence)
+Commit `31f9ad5`: [pipeline CI](https://github.com/wjyi0615/Justick_AI/actions/runs/48499357649) passed; [integrated CI](https://github.com/wjyi0615/Justick_AI/actions/runs/48499357800) backend/frontend passed, but Compose HTTP check failed with curl exit 56 (connection reset immediately after starting Nginx). Logs show batch published 12 series and API healthy. Browser check and evidence upload were not reached.
 
-- Browser test verifies crop/grade/period selectors, graph, experiment metadata and mobile layout.
-- Collects actual API evaluation metrics for 36 crop/grade/horizon combinations, forecast evidence JSON and desktop/mobile screenshots as CI artifacts.
-- Adds training module hash and Python version to run metadata; exposes provenance through the API.
-- Adds this handoff and architecture/roadmap documentation.
+## Current change — Phase 1 fix / Phase 2.1
 
-**Latest commit verification is pending until its own CI completes.** Prior CI success is not evidence for the new browser checks. Numeric metrics and screenshots are not asserted in this document until generated.
+- Bounded HTTP retries cover transient connection resets for all Compose smoke endpoints.
+- Shared tabular forecasting contract with unchanged default HistGradientBoostingRegressor and optional XGBoost adapter.
+- Trusted local artifact save/load, strict JSON metadata, model identity, runtime versions.
+- Comparison command verifies identical evaluation examples, dataset hashes and baseline predictions; reports separate metrics with no automatic winner/promotion.
+- Dedicated CI for XGBoost dependency, serialization and historical comparison. Existing web service remains on the default estimator.
+- Latest CI results must be verified for this revision. Do not claim actual screenshots or model superiority before evidence is available.
 
 ## Next steps
 
-1. Verify current-head CI; fix only observed issues. Inspect generated evidence.
-2. Begin Phase 2 with common model interface and XGBoost comparison, preserving existing gradient boosting baseline.
-3. Revisit original LSTM/EWC, DLinear and input/scheduling workflows, then Phase 3 tracking and model lifecycle.
-4. Keep AI Agent out of scope. Do not merge without explicit approval.
+1. Check current integrated CI and model comparison CI. Inspect browser evidence and numerical results; fix any failure.
+2. Add sequence feature construction and LSTM/DLinear adapters with the same leakage-aware protocol; evaluate EWC separately.
+3. Add verified MLflow tracking and model lineage, registration, explicit promotion/rollback, and inference service.
+4. Finalize verified documentation and screenshots. No AI Agent or MCP in current scope. Do not merge without approval.
 
-Known limits: no live crawler, retail/weather, original Spring/MySQL deployment, original online EWC checkpoints, or current-price forecasts. No authenticated public service. Optional MLflow is implemented but not yet execution-verified.
+Known limits: no live crawler, retail/weather, original Spring/MySQL deployment, original online EWC checkpoints or current-price forecasts. No authenticated public deployment. MLflow integration not execution-verified yet.

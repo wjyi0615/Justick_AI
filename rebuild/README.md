@@ -52,3 +52,15 @@ Run parameters, metrics and generated artifacts are logged through the MLflow cl
 ## Follow-up scope
 
 Original LSTM/EWC checkpoints and their historical performance are not reproduced here. Real-time crawling, online updates, model promotion, server deployment and the original web UI are outside this reconstruction. The original contributors' repositories are linked in the main README.
+
+## Phase 2: common estimator interface and XGBoost
+
+The default model remains HistGradientBoostingRegressor. The optional XGBoost adapter uses the same causal features, target dates, split and metrics, with fixed hyperparameters (not tuned on the holdout). Models share the fit/predict/get_params contract and trusted local joblib save/load functions. This is a new comparison, not reproduction of the 2025 XGBoost score or original neural checkpoints.
+
+```sh
+pip install -r rebuild/requirements-xgboost.txt
+python rebuild/justick.py --crop cabbage --grade HIGH --model xgboost
+python -m rebuild.compare --crop cabbage --grade HIGH --out rebuild/runs/comparison-001
+```
+
+The comparison command verifies matching historical rows, actual labels and persistence predictions, writes comparison.csv and comparison.json, and retains separate experiment artifacts. Use a new output directory on each run. The comparison does not choose or promote a model; holdout results are not used as a deployment gate. XGBoost is optional and not installed by the default Compose service. On Mac it may require the system OpenMP runtime. LSTM, DLinear and online EWC are not yet implemented in this new interface.

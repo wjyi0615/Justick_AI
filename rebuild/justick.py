@@ -11,6 +11,7 @@ import subprocess
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Protocol, Any
 
 import joblib
 import numpy as np
@@ -23,6 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CROPS = ("cabbage", "onion", "potato", "radish", "sweetpotato", "tomato")
 FEATURES = ["price", "intake", "lag1", "lag7", "mean3", "std7", "sin_year", "cos_year", "weekday"]
 SEED = 42
+MODEL_KEYS = ("hist-gradient-boosting", "xgboost")
 
 
 def sha256(path: Path) -> str:
@@ -94,9 +96,53 @@ def split_examples(examples: pd.DataFrame, cutoff: pd.Timestamp):
     return train, test
 
 
-def model_factory():
-    return HistGradientBoostingRegressor(max_iter=100, max_leaf_nodes=15,
-                                         learning_rate=0.08, random_state=SEED)
+class ForecastModel(Protocol):
+    """Tabular forecasting estimator contract; shared by every horizon."""
+    def fit(self, X: pd.DataFrame, y: pd.Series) -> Any: ...
+    def predict(self, X: pd.DataFrame) -> np.ndarray: ...
+    def get_params(self, deep: bool = True) -> dict: ...
+
+
+def model_factory(model_key: str = "hist-gradient-boosting") -> ForecastModel:
+    if model_key == "hist-gradient-boosting":
+        return HistGradientBoostingRegressor(max_iter=100, max_leaf_nodes=15,
+                                             learning_rate=0.08, random_state=SEED)
+    if model_key == "xgboost":
+        try:
+            from xgboost import XGBRegressor
+        except ImportError as exc:
+            raise RuntimeError("Install rebuild/requirements-xgboost.txt for XGBoost") from exc
+        return XGBRegressor(n_estimators=160, max_depth=4, learning_rate=0.05,
+                            objective="reg:squarederror", tree_method="hist",
+                            random_state=SEED, n_jobs=2, subsample=1.0,
+                            colsample_bytree=1.0, verbosity=0)
+    raise ValueError(f"Unknown model: {model_key}")
+
+
+def save_model(model: ForecastModel, path: Path) -> None:
+    joblib.dump(model, path)
+
+
+def load_model(path: Path) -> ForecastModel:
+    """Only load locally generated, trusted artifacts (pickle-based)."""
+    return joblib.load(path)
+
+
+def model_parameters(model: ForecastModel) -> dict:
+    # XGBoost exposes NaN as the default missing-value sentinel; JSON must not
+    # contain nonstandard NaN or Infinity literals.
+    return {k: None if isinstance(v, (float, np.floating)) and not np.isfinite(v) else v
+            for k, v in model.get_params().items()}
+
+
+def runtime_versions(model_key: str) -> dict:
+    versions = {"python": platform.python_version(), "numpy": np.__version__,
+                "pandas": pd.__version__, "sklearn": sklearn.__version__,
+                "joblib": joblib.__version__}
+    if model_key == "xgboost":
+        import xgboost
+        versions["xgboost"] = xgboost.__version__
+    return versions
 
 
 def metrics(y, pred) -> dict:
@@ -109,7 +155,7 @@ def write_report(run_dir: Path, metadata: dict, forecasts: pd.DataFrame, predict
     rows = []
     for result in metadata["evaluation"]:
         for kind in ("baseline", "model"):
-            rows.append({"horizon_days": result["horizon_days"], "method": kind,
+            rows.append({"horizon_days": result["horizon_days"], "method": metadata["model"] if kind == "model" else "persistence",
                          "train_samples": result["train_samples"], "test_samples": result["test_samples"],
                          **result[kind]})
     table = pd.DataFrame(rows).to_html(index=False, float_format=lambda x: f"{x:,.3f}", escape=True)
@@ -162,6 +208,7 @@ def log_mlflow(uri: str, run_dir: Path, metadata: dict):
                            "code_commit": metadata["git"]["commit"] or "unknown",
                            "training_code_sha256": metadata["training_code_sha256"],
                            "seed": SEED, "horizons": ",".join(map(str, metadata["horizons"])),
+                           "model_key": metadata.get("model_key", "hist-gradient-boosting"),
                            "model_params": json.dumps(metadata["model_params"], sort_keys=True)})
         for e in metadata["evaluation"]:
             for method in ("baseline", "model"):
@@ -173,9 +220,12 @@ def log_mlflow(uri: str, run_dir: Path, metadata: dict):
 
 def run(crop: str, grade: str, source: Path, out: Path, holdout_days: int = 90,
         horizons: tuple[int, ...] = (1, 7, 28), as_of: str | None = None,
-        mlflow_uri: str | None = None) -> Path:
+        mlflow_uri: str | None = None, model_key: str = "hist-gradient-boosting") -> Path:
     if holdout_days < 1 or not horizons or any(h < 1 for h in horizons) or len(set(horizons)) != len(horizons):
         raise ValueError("Holdout and unique horizons must be positive")
+    estimator = model_factory(model_key)
+    params = model_parameters(estimator)
+    versions = runtime_versions(model_key)
     grade = grade.upper()
     digest = sha256(source)
     series = load_series(source, grade, as_of)
@@ -193,7 +243,7 @@ def run(crop: str, grade: str, source: Path, out: Path, holdout_days: int = 90,
     for h in horizons:
         samples = make_examples(series, features, h)
         train, test = split_examples(samples, cutoff)
-        model = model_factory().fit(train[FEATURES], train["actual"])
+        model = model_factory(model_key).fit(train[FEATURES], train["actual"])
         pred = np.maximum(0, model.predict(test[FEATURES]))
         evaluations.append({
             "horizon_days": h, "train_samples": len(train), "test_samples": len(test),
@@ -205,9 +255,9 @@ def run(crop: str, grade: str, source: Path, out: Path, holdout_days: int = 90,
         preds.append(test[["origin_date", "target_date", "actual"]].assign(
             horizon_days=h, prediction=pred, baseline=test["price"].to_numpy()))
         # Preserve holdout model separately from the final, refitted forecast model.
-        joblib.dump(model, run_dir / f"evaluation_h{h}.joblib")
-        final = model_factory().fit(samples[FEATURES], samples["actual"])
-        joblib.dump(final, run_dir / f"forecast_h{h}.joblib")
+        save_model(model, run_dir / f"evaluation_h{h}.joblib")
+        final = model_factory(model_key).fit(samples[FEATURES], samples["actual"])
+        save_model(final, run_dir / f"forecast_h{h}.joblib")
         prediction = max(0.0, float(final.predict(features.iloc[[-1]][FEATURES])[0]))
         target = latest + pd.Timedelta(days=h)
         future.append({"year": target.year, "month": target.month, "day": target.day,
@@ -223,16 +273,15 @@ def run(crop: str, grade: str, source: Path, out: Path, holdout_days: int = 90,
         "source_rows_for_grade": len(series), "first_date": str(series["date"].min().date()),
         "as_of": str(latest.date()), "cutoff": str(cutoff.date()), "holdout_days": holdout_days,
         "horizons": list(horizons), "features": FEATURES, "seed": SEED,
-        "model": "HistGradientBoostingRegressor", "model_params": model_factory().get_params(),
-        "versions": {"python": platform.python_version(), "numpy": np.__version__, "pandas": pd.__version__, "sklearn": sklearn.__version__,
-                     "joblib": joblib.__version__},
+        "model": type(estimator).__name__, "model_key": model_key, "model_params": params,
+        "versions": versions,
         "evaluation": evaluations,
         "protocol": "fixed model; train target <= cutoff; test origin > cutoff; exact calendar date",
         "final_model": "refitted on all labeled examples available at as_of; not the holdout model",
     }
     write_report(run_dir, metadata, forecasts, predictions)
     metadata["artifacts_sha256"] = {p.name: sha256(p) for p in sorted(run_dir.iterdir()) if p.is_file()}
-    (run_dir / "metadata.json").write_text(json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8")
+    (run_dir / "metadata.json").write_text(json.dumps(metadata, indent=2, ensure_ascii=False, allow_nan=False), encoding="utf-8")
     if mlflow_uri:
         log_mlflow(mlflow_uri, run_dir, metadata)
     return run_dir
@@ -247,11 +296,12 @@ def main():
     p.add_argument("--holdout-days", type=int, default=90)
     p.add_argument("--horizons", type=int, nargs="+", default=[1, 7, 28])
     p.add_argument("--as-of", help="Historical date YYYY-MM-DD")
+    p.add_argument("--model", choices=MODEL_KEYS, default=MODEL_KEYS[0])
     p.add_argument("--mlflow-uri", help="Optional MLflow tracking URI; install extra requirements")
     args = p.parse_args()
     source = args.source or ROOT / "Data_250610" / f"{args.crop}_separated.csv"
     path = run(args.crop, args.grade, source, args.out, args.holdout_days,
-               tuple(args.horizons), args.as_of, args.mlflow_uri)
+               tuple(args.horizons), args.as_of, args.mlflow_uri, model_key=args.model)
     print(f"Run complete: {path}")
     print(f"Report: {path / 'report.html'}")
 

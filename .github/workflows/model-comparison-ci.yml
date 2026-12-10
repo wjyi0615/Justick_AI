@@ -1,0 +1,33 @@
+name: Model comparison
+on:
+  pull_request:
+    paths:
+      - 'rebuild/**'
+      - '.github/workflows/model-comparison-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    env:
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r rebuild/requirements-xgboost.txt
+      - run: python -m pytest rebuild/tests/test_models.py -q
+      - name: Real historical comparison
+        run: |
+          python -m rebuild.compare --crop cabbage --grade HIGH --out rebuild/runs/model-comparison
+          echo '### Historical model comparison' >> "$GITHUB_STEP_SUMMARY"
+          echo '~~~csv' >> "$GITHUB_STEP_SUMMARY"
+          cat rebuild/runs/model-comparison/comparison.csv >> "$GITHUB_STEP_SUMMARY"
+          echo '~~~' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: historical-model-comparison
+          path: rebuild/runs/model-comparison/
+          if-no-files-found: error

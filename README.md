@@ -78,6 +78,7 @@ flowchart LR
 - 데이터 해시, 코드 버전, 학습 조건, 평가 지표, 모델 파일 기록
 - 예측 CSV, 검증 CSV, 메타데이터 JSON, HTML 결과 보고서 생성
 - 선택적 MLflow 실험 기록 연동
+- 공통 모델 인터페이스 및 선택적 XGBoost 비교 실험 (기본 웹 모델은 기존 Gradient Boosting 유지)
 
 ```bash
 python -m venv .venv

@@ -43,9 +43,10 @@ jobs:
       - run: docker compose up --build -d
       - name: Check web and proxy
         run: |
-          curl --fail --retry 20 --retry-connrefused --retry-delay 3 http://localhost:8080/
-          curl --fail http://localhost:8080/api/health
-          curl --fail http://localhost:8080/api/forecast/cabbage/HIGH
+          # A started container is not necessarily accepting HTTP connections yet.
+          for endpoint in / /api/health /api/forecast/cabbage/HIGH; do
+            curl --fail --silent --show-error --retry 15 --retry-all-errors --retry-delay 2 --connect-timeout 3 --max-time 10 "http://127.0.0.1:8080$endpoint"
+          done
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'

@@ -31,3 +31,7 @@ flowchart TD
 ### Provenance
 
 Dataset SHA-256 identifies the complete input CSV, as-of date identifies the included subset. Run ID links artifacts and published forecast rows. The training module SHA-256 identifies the Python training code even in a Docker image without Git. Git commit and tracked-file dirty status are available only when Git metadata is present. Model files have hashes; these are not signed attestations. Evaluation and final refitted models are distinct. Model registry, promotion, rollback and online serving are future work.
+
+## Phase 2 estimator boundary
+
+`ForecastModel` defines fit, predict and get_params; `model_factory` selects a tabular estimator by stable key. `save_model` and `load_model` use trusted local joblib artifacts. Both current estimators use the same calendar-horizon examples and holdout. `rebuild/compare.py` verifies input dataset and identical evaluation rows before writing a comparison table. This is a comparison workflow, not model registry or serving. The default batch remains unchanged; optional XGBoost has a separate dependency file and CI. Sequence model adapters are future work.
