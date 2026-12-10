@@ -7,24 +7,17 @@
 - 12 crop/grade series, 36 evaluation combinations; 25/36 had lower MAE than persistence (not an accuracy percentage).
 - Browser interactions and mobile layout passed. [Evidence artifact](https://github.com/wjyi0615/Justick_AI/actions/runs/48500342132/artifacts/16379522795).
 
-## Current task — original React + Vite UI
+## Original React + Vite UI — merged
 
-Implemented on fresh branch `codex/original-react-vite` from main `2608d7adea758f1487382ebf574e3eb4a33c43a6`. Restores the original team's actual styling, assets and font instead of the approximate layout in the still-open PR #3. See [frontend restoration](frontend-restoration.md).
-
-Verified locally on 2026-12-10:
-- Production Vite build passed, including lazy-loaded detail/chart code.
-- Backend/ML tests: 8 passed, 2 optional XGBoost tests skipped (the dedicated comparison CI installs XGBoost).
-- Historical batch published all 12 crop/grade series.
-- Real API + Playwright verification passed on desktop and mobile: search, grades, card modes, period changes, reload/back navigation, experiment metadata, failure/retry, empty and invalid routes, no browser exceptions or horizontal document overflow.
-- Eight images and the NotoSansKR font match original `Justick_front` commit `f2a2d37b2ba0b5f41f856779318c5d165fc1bc1e` byte for byte. Font license bundled.
-- Original and integrated UI rendered at the same 1440px viewport for visual comparison. Weather/retail unavailable labels and historical date notices intentionally differ.
-
-Implementation and local verification commit: [`1182b1f`](https://github.com/wjyi0615/Justick_AI/commit/1182b1f0b8f23e5137659a95194b4aa45f650393). [PR #4](https://github.com/wjyi0615/Justick_AI/pull/4) records the current CI/merge state and exact workflow run links. Check its latest head before continuing; PR #3's checks do not verify this implementation. Docker Compose is covered by PR CI; local verification used Vite plus FastAPI.
+[PR #4](https://github.com/wjyi0615/Justick_AI/pull/4) merged into main as [`11b3d22`](https://github.com/wjyi0615/Justick_AI/commit/11b3d22eaadabed7f94b01c61eb839b9d6e23e0f) (squash, merge pinned to PR head `ff57bed`, base `2608d7a` = main at merge time, mergeable state clean). Restores the original team's styling, assets and font; see [frontend restoration](frontend-restoration.md).
+- [Rebuild ML pipeline](https://github.com/wjyi0615/Justick_AI/actions/runs/48505021732), [model comparison](https://github.com/wjyi0615/Justick_AI/actions/runs/48505023926) and [integrated CI](https://github.com/wjyi0615/Justick_AI/actions/runs/48505026450) (backend, frontend, compose, Integration gate) passed at PR head `ff57bed`. [Evidence artifact](https://github.com/wjyi0615/Justick_AI/actions/runs/48505026450/artifacts/16383775630).
+- Local check of `ff57bed`: 8 tests passed, 2 optional XGBoost tests skipped; Vite build passed; historical batch published all 12 crop/grade series.
+- Eight images and the NotoSansKR font match original `Justick_front` commit `f2a2d37` byte for byte. Weather/retail unavailable labels and historical date notices intentionally differ from the original.
+- Earlier approximate frontend [PR #3](https://github.com/wjyi0615/Justick_AI/pull/3) closed as superseded; branch `feat/original-frontend` kept.
 
 ## Next steps
 
-- Start subsequent work from the main commit containing PR #4 after all required checks pass. The earlier approximate frontend PR #3 should not be applied over this implementation.
-- LSTM and DLinear adapters, EWC evaluation, verified MLflow integration, lineage, registry and serving. AI agents remain out of scope.
+- Phase 2: common fit/predict/save/load model contract and XGBoost baseline comparison, then LSTM and DLinear adapters and EWC evaluation. Verified MLflow integration, lineage, registry and serving follow. AI agents remain out of scope.
 - Start each new branch from updated main; merge only after all CI checks pass.
 - Main protection still requires owner settings (connector administration returned 403).
 
