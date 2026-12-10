@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import pandas as pd
 
-from rebuild.justick import CROPS, MODEL_KEYS, ROOT, run, sha256
+from rebuild.justick import CROPS, GRADES, MODEL_KEYS, run, sha256, source_csv
 
 
 def compare(crop: str, grade: str, source: Path, out: Path,
@@ -52,7 +52,7 @@ def compare(crop: str, grade: str, source: Path, out: Path,
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--crop", choices=CROPS, default="cabbage")
-    p.add_argument("--grade", choices=("HIGH", "SPECIAL"), default="HIGH")
+    p.add_argument("--grade", choices=GRADES, default="HIGH")
     p.add_argument("--source", type=Path)
     p.add_argument("--out", type=Path, required=True, help="New output directory")
     p.add_argument("--models", choices=MODEL_KEYS, nargs="+", default=list(MODEL_KEYS))
@@ -60,7 +60,7 @@ def main():
     p.add_argument("--as-of")
     args = p.parse_args()
     path = compare(args.crop, args.grade,
-                   args.source or ROOT / "data/Data_250610" / f"{args.crop}_separated.csv",
+                   args.source or source_csv(args.crop),
                    args.out, tuple(args.models), args.holdout_days, args.as_of)
     print((path / "comparison.csv").read_text(encoding="utf-8"))
 

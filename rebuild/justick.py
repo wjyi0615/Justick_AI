@@ -22,9 +22,15 @@ from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
 ROOT = Path(__file__).resolve().parents[1]
 CROPS = ("cabbage", "onion", "potato", "radish", "sweetpotato", "tomato")
+GRADES = ("HIGH", "SPECIAL")
+DATA_DIR = ROOT / "data" / "Data_250610"
 FEATURES = ["price", "intake", "lag1", "lag7", "mean3", "std7", "sin_year", "cos_year", "weekday"]
 SEED = 42
 MODEL_KEYS = ("hist-gradient-boosting", "xgboost")
+
+
+def source_csv(crop: str, data_dir: Path = DATA_DIR) -> Path:
+    return data_dir / f"{crop}_separated.csv"
 
 
 def sha256(path: Path) -> str:
@@ -103,7 +109,7 @@ class ForecastModel(Protocol):
     def get_params(self, deep: bool = True) -> dict: ...
 
 
-def model_factory(model_key: str = "hist-gradient-boosting") -> ForecastModel:
+def model_factory(model_key: str) -> ForecastModel:
     if model_key == "hist-gradient-boosting":
         return HistGradientBoostingRegressor(max_iter=100, max_leaf_nodes=15,
                                              learning_rate=0.08, random_state=SEED)
@@ -208,7 +214,7 @@ def log_mlflow(uri: str, run_dir: Path, metadata: dict):
                            "code_commit": metadata["git"]["commit"] or "unknown",
                            "training_code_sha256": metadata["training_code_sha256"],
                            "seed": SEED, "horizons": ",".join(map(str, metadata["horizons"])),
-                           "model_key": metadata.get("model_key", "hist-gradient-boosting"),
+                           "model_key": metadata["model_key"],
                            "model_params": json.dumps(metadata["model_params"], sort_keys=True)})
         for e in metadata["evaluation"]:
             for method in ("baseline", "model"):
@@ -290,7 +296,7 @@ def run(crop: str, grade: str, source: Path, out: Path, holdout_days: int = 90,
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--crop", choices=CROPS, default="cabbage")
-    p.add_argument("--grade", choices=("HIGH", "SPECIAL"), default="HIGH")
+    p.add_argument("--grade", choices=GRADES, default="HIGH")
     p.add_argument("--source", type=Path, help="Override historical CSV")
     p.add_argument("--out", type=Path, default=ROOT / "rebuild" / "runs")
     p.add_argument("--holdout-days", type=int, default=90)
@@ -299,7 +305,7 @@ def main():
     p.add_argument("--model", choices=MODEL_KEYS, default=MODEL_KEYS[0])
     p.add_argument("--mlflow-uri", help="Optional MLflow tracking URI; install extra requirements")
     args = p.parse_args()
-    source = args.source or ROOT / "data/Data_250610" / f"{args.crop}_separated.csv"
+    source = args.source or source_csv(args.crop)
     path = run(args.crop, args.grade, source, args.out, args.holdout_days,
                tuple(args.horizons), args.as_of, args.mlflow_uri, model_key=args.model)
     print(f"Run complete: {path}")

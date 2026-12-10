@@ -1,11 +1,10 @@
 import json
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from rebuild.justick import (FEATURES, MODEL_KEYS, load_model, model_factory,
+from rebuild.justick import (FEATURES, MODEL_KEYS, load_model, model_factory, source_csv,
                              model_parameters, save_model)
 from rebuild.compare import compare
 
@@ -29,9 +28,7 @@ def test_model_contract_and_serialization(key, tmp_path):
 
 def test_comparison_on_historical_data(tmp_path):
     pytest.importorskip("xgboost")
-    root = Path(__file__).resolve().parents[2]
-    path = compare("cabbage", "HIGH", root / "data/Data_250610/cabbage_separated.csv",
-                   tmp_path / "comparison")
+    path = compare("cabbage", "HIGH", source_csv("cabbage"), tmp_path / "comparison")
     results = pd.read_csv(path / "comparison.csv")
     assert len(results) == 6
     assert set(results.model_key) == set(MODEL_KEYS)

@@ -1,5 +1,4 @@
 import json
-from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -8,8 +7,7 @@ from fastapi.testclient import TestClient
 from app.backend.api import create_app
 from app.backend.store import publish
 from app.backend.batch import batch
-
-ROOT = Path(__file__).resolve().parents[2]
+from rebuild.justick import DATA_DIR
 
 def bundle(rid="run1", date="2025-06-10"):
     series = pd.DataFrame({"date":pd.to_datetime([date]),"avg_price":[1200],"intake":[30]})
@@ -36,7 +34,7 @@ def test_publication_and_api(tmp_path):
         assert client.get("/api/forecast/cabbage/HIGH").json()["run_id"] == "run1"
 
 def test_real_data_batch(tmp_path):
-    batch(ROOT/"data/Data_250610",tmp_path,["cabbage"],["HIGH"])
+    batch(DATA_DIR,tmp_path,["cabbage"],["HIGH"])
     with TestClient(create_app(tmp_path/"justick.db")) as client:
         r=client.get("/api/forecast/cabbage/HIGH")
         assert r.status_code == 200
