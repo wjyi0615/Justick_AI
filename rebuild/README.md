@@ -55,7 +55,7 @@ Original LSTM/EWC checkpoints and their historical performance are not reproduce
 
 ## Phase 2: common estimator interface and XGBoost
 
-The default model remains HistGradientBoostingRegressor. The optional XGBoost adapter uses the same causal features, target dates, split and metrics, with fixed hyperparameters (not tuned on the holdout). Models share the fit/predict/get_params contract and trusted local joblib save/load functions. This is a new comparison, not reproduction of the 2025 XGBoost score or original neural checkpoints.
+The default model remains HistGradientBoostingRegressor. The optional XGBoost adapter uses the same causal features, target dates, split and metrics, with fixed hyperparameters (not tuned on the holdout). Models share the fit/predict/get_params contract and trusted local joblib save/load functions. Each model key maps to one builder in `MODELS` in `justick.py`; adding a model is one entry there. This is a new comparison, not reproduction of the 2025 XGBoost score or original neural checkpoints.
 
 ```sh
 pip install -r rebuild/requirements-xgboost.txt

@@ -1,13 +1,11 @@
 import json
-import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from justick import FEATURES, load_series, make_examples, make_features, run, sha256, split_examples
+from rebuild.justick import FEATURES, load_series, make_examples, make_features, run, sha256, split_examples
 
 
 def sample(n=240):
