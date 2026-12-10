@@ -12,6 +12,30 @@
 - After merge, verify main and start the next task from the updated main. Update status with exact commit/run links. The current bootstrap PR #1 is the exception to the one-task scope because it contains prior work.
 - Current scope excludes AI agents, MCP and LLM report generation.
 
+## Working style (pstack)
+
+Adapted from Lauren Tan's [pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT). These rules apply to every agent, including Claude and Codex. Install pstack itself if your tool supports it; this section still wins on repo-specific points.
+
+- Start by stating the goal and the smallest change that meets it. Open the PR's `## Why` with the same goal.
+- Pick one playbook per task:
+  - Refactoring: behavior does not change. Pin it first with a characterization test or an equivalence script on real outputs; type checks do not count. For `rebuild/`, compare normalized outputs of all 12 crop/grade series against main. Subtract before adding, move in small steps that keep the pin green, and revert any change that does not reduce reader load.
+  - Feature: name the data shape first. When a change crosses a function boundary, sketch two shapes and pick the one where each piece of state has one owner and callers know least.
+  - Bug fix: reproduce with a failing test, fix the root cause, and add no symptom guards.
+- Make the smallest diff. Keep each decision in one place. Prefer a table or typed model over repeated branches, but keep boring code when the shape is clear.
+- When replacing an internal API, migrate every caller and delete the old one in the same PR. No compatibility shims.
+- Test behavior that callers can observe, not internals.
+- Verify against the real artifact and script the check. Label claims as measured, inferred or guess.
+- Order commits as subtraction, then reshape, then cleanup, each passing on its own.
+- PR title: `type(scope): subject`. Body under 40 lines with `## Why`, `## What changed`, `## Scope`, `## Tradeoffs`, `## Blast Radius`, `## Verification`, dropping empty ones. Open PRs ready, not draft.
+- No comments that restate code. Delete dead code instead of commenting it out.
+- Proceed on reversible work without asking. Pause for irreversible actions such as force-push, deployment or data deletion.
+
+## Multiple agents
+
+- One agent per branch. Before starting, check open PRs and remote branches, and never commit to another agent's branch.
+- Codex branches use the `codex/` prefix. Other agents use `feat/`, `fix/`, `refactor/` or `docs/`.
+- Hand off through `docs/development-status.md`: update it after each merge with the commit and CI links.
+
 ## Commands
 
 ```sh
