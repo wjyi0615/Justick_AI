@@ -299,7 +299,7 @@ def main():
     p.add_argument("--model", choices=MODEL_KEYS, default=MODEL_KEYS[0])
     p.add_argument("--mlflow-uri", help="Optional MLflow tracking URI; install extra requirements")
     args = p.parse_args()
-    source = args.source or ROOT / "Data_250610" / f"{args.crop}_separated.csv"
+    source = args.source or ROOT / "data/Data_250610" / f"{args.crop}_separated.csv"
     path = run(args.crop, args.grade, source, args.out, args.holdout_days,
                tuple(args.horizons), args.as_of, args.mlflow_uri, model_key=args.model)
     print(f"Run complete: {path}")

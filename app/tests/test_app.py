@@ -36,7 +36,7 @@ def test_publication_and_api(tmp_path):
         assert client.get("/api/forecast/cabbage/HIGH").json()["run_id"] == "run1"
 
 def test_real_data_batch(tmp_path):
-    batch(ROOT/"Data_250610",tmp_path,["cabbage"],["HIGH"])
+    batch(ROOT/"data/Data_250610",tmp_path,["cabbage"],["HIGH"])
     with TestClient(create_app(tmp_path/"justick.db")) as client:
         r=client.get("/api/forecast/cabbage/HIGH")
         assert r.status_code == 200
