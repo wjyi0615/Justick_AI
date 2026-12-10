@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import html
+import importlib
 import json
 import math
 import platform
@@ -26,7 +27,6 @@ GRADES = ("HIGH", "SPECIAL")
 DATA_DIR = ROOT / "data" / "Data_250610"
 FEATURES = ["price", "intake", "lag1", "lag7", "mean3", "std7", "sin_year", "cos_year", "weekday"]
 SEED = 42
-MODEL_KEYS = ("hist-gradient-boosting", "xgboost")
 
 
 def source_csv(crop: str, data_dir: Path = DATA_DIR) -> Path:
@@ -109,20 +109,30 @@ class ForecastModel(Protocol):
     def get_params(self, deep: bool = True) -> dict: ...
 
 
+def _hist_gradient_boosting() -> ForecastModel:
+    return HistGradientBoostingRegressor(max_iter=100, max_leaf_nodes=15,
+                                         learning_rate=0.08, random_state=SEED)
+
+
+def _xgboost() -> ForecastModel:
+    try:
+        from xgboost import XGBRegressor
+    except ImportError as exc:
+        raise RuntimeError("Install rebuild/requirements-xgboost.txt for XGBoost") from exc
+    return XGBRegressor(n_estimators=160, max_depth=4, learning_rate=0.05,
+                        objective="reg:squarederror", tree_method="hist",
+                        random_state=SEED, n_jobs=2, subsample=1.0,
+                        colsample_bytree=1.0, verbosity=0)
+
+
+MODELS = {"hist-gradient-boosting": _hist_gradient_boosting, "xgboost": _xgboost}
+MODEL_KEYS = tuple(MODELS)
+
+
 def model_factory(model_key: str) -> ForecastModel:
-    if model_key == "hist-gradient-boosting":
-        return HistGradientBoostingRegressor(max_iter=100, max_leaf_nodes=15,
-                                             learning_rate=0.08, random_state=SEED)
-    if model_key == "xgboost":
-        try:
-            from xgboost import XGBRegressor
-        except ImportError as exc:
-            raise RuntimeError("Install rebuild/requirements-xgboost.txt for XGBoost") from exc
-        return XGBRegressor(n_estimators=160, max_depth=4, learning_rate=0.05,
-                            objective="reg:squarederror", tree_method="hist",
-                            random_state=SEED, n_jobs=2, subsample=1.0,
-                            colsample_bytree=1.0, verbosity=0)
-    raise ValueError(f"Unknown model: {model_key}")
+    if model_key not in MODELS:
+        raise ValueError(f"Unknown model: {model_key}")
+    return MODELS[model_key]()
 
 
 def save_model(model: ForecastModel, path: Path) -> None:
@@ -141,13 +151,12 @@ def model_parameters(model: ForecastModel) -> dict:
             for k, v in model.get_params().items()}
 
 
-def runtime_versions(model_key: str) -> dict:
+def runtime_versions(model: ForecastModel) -> dict:
     versions = {"python": platform.python_version(), "numpy": np.__version__,
                 "pandas": pd.__version__, "sklearn": sklearn.__version__,
                 "joblib": joblib.__version__}
-    if model_key == "xgboost":
-        import xgboost
-        versions["xgboost"] = xgboost.__version__
+    library = type(model).__module__.split(".")[0]
+    versions[library] = importlib.import_module(library).__version__
     return versions
 
 
@@ -226,12 +235,12 @@ def log_mlflow(uri: str, run_dir: Path, metadata: dict):
 
 def run(crop: str, grade: str, source: Path, out: Path, holdout_days: int = 90,
         horizons: tuple[int, ...] = (1, 7, 28), as_of: str | None = None,
-        mlflow_uri: str | None = None, model_key: str = "hist-gradient-boosting") -> Path:
+        mlflow_uri: str | None = None, model_key: str = MODEL_KEYS[0]) -> Path:
     if holdout_days < 1 or not horizons or any(h < 1 for h in horizons) or len(set(horizons)) != len(horizons):
         raise ValueError("Holdout and unique horizons must be positive")
     estimator = model_factory(model_key)
     params = model_parameters(estimator)
-    versions = runtime_versions(model_key)
+    versions = runtime_versions(estimator)
     grade = grade.upper()
     digest = sha256(source)
     series = load_series(source, grade, as_of)
