@@ -16,6 +16,8 @@ GARAK = "110001"
 GRADES = {"특": "SPECIAL", "상": "HIGH"}
 COLUMNS = ["year", "month", "day", "intake", "avg_price", "gap", "rate"]
 KST = timezone(timedelta(hours=9))
+FIRST_DAY = date(2018, 1, 1)
+LOOKBACK = timedelta(days=7)
 
 
 @dataclass(frozen=True)
@@ -99,14 +101,17 @@ def known_days(path: Path) -> set[date]:
     return {date(y, m, d) for y, m, d in data.itertuples(index=False)}
 
 
-def ingest(fetch: Fetch, out_dir: Path, start: date, end: date, crops=tuple(ITEMS)) -> int:
-    """Fetch each missing (crop, day) and merge it. Returns the number of days fetched."""
+def ingest(fetch: Fetch, out_dir: Path, start: date | None, end: date, crops=tuple(ITEMS)) -> int:
+    """Fetch each missing (crop, day) and merge it. Returns the number of days fetched.
+
+    Without a start, each crop resumes a week before its latest stored day, or from FIRST_DAY.
+    """
     out_dir.mkdir(parents=True, exist_ok=True)
     fetched = 0
     for crop in crops:
         path = out_dir / f"{crop}_separated.csv"
         done = known_days(path)
-        day = start
+        day = start or (max(done) - LOOKBACK if done else FIRST_DAY)
         while day <= end:
             if day not in done:
                 rows = daily_prices(fetch_day(fetch, crop, day), crop, day)
@@ -120,7 +125,7 @@ def ingest(fetch: Fetch, out_dir: Path, start: date, end: date, crops=tuple(ITEM
 def main():
     yesterday = datetime.now(KST).date() - timedelta(days=1)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--start", type=date.fromisoformat, default=yesterday)
+    parser.add_argument("--start", type=date.fromisoformat)
     parser.add_argument("--end", type=date.fromisoformat, default=yesterday)
     parser.add_argument("--crop", choices=ITEMS, action="append")
     parser.add_argument("--out-dir", type=Path,

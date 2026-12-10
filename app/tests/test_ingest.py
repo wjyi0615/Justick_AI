@@ -59,3 +59,19 @@ def test_ingest_writes_a_series_the_pipeline_reads_and_skips_known_days(tmp_path
     csv = pd.read_csv(tmp_path / "radish_separated.csv")
     assert sorted(csv["rate"]) == ["HIGH", "SPECIAL"]
     assert csv["gap"].tolist() == [0, 0]
+
+
+def test_ingest_without_start_resumes_a_week_before_the_latest_stored_day(tmp_path):
+    requested = []
+
+    def fetch(params):
+        requested.append(params["cond[trd_clcln_ymd::EQ]"])
+        if params["cond[trd_clcln_ymd::EQ]"] == "2025-06-10":
+            return FIXTURE
+        return {"items": {"item": []}, "totalCount": 0}
+
+    ingest(fetch, tmp_path, DAY, DAY, crops=("radish",))
+    requested.clear()
+    assert ingest(fetch, tmp_path, None, date(2025, 6, 12), crops=("radish",)) == 9
+    assert requested[0] == "2025-06-03" and requested[-1] == "2025-06-12"
+    assert "2025-06-10" not in requested
