@@ -109,3 +109,7 @@ python rebuild/justick.py --crop cabbage --grade HIGH --out rebuild/runs
 자세한 실행법과 평가 방법: [rebuild/README.md](rebuild/README.md)
 
 재구현은 과거 데이터에 대한 오프라인 실험이며, 실시간 서비스 연결, 원래 모델 체크포인트 재현, 운영 배포 및 실제 시장의 미래 예측 정확도를 보장하지 않습니다.
+
+### Original frontend
+
+The React + Vite UI restores the team's original [Justick_front](https://github.com/Cha-nu/Justick_front) layout, assets and font while using the integrated historical API. See [frontend restoration and local development](docs/frontend-restoration.md) for attribution, verification and remaining live-data limitations.
