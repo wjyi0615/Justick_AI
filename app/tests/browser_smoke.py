@@ -73,33 +73,39 @@ def verify_browser(browser):
     errors = []
     page.on("pageerror", lambda err: errors.append(str(err)))
     page.goto(BASE, wait_until="domcontentloaded")
+    expect(page.get_by_role("heading", name='농산물 예측서비스 "딱대"')).to_be_visible()
+    expect(page.locator(".price-card")).to_have_count(6, timeout=30000)
+    assert page.locator(".category img").evaluate_all("(imgs) => imgs.every(i => i.complete && i.naturalWidth > 0)")
+    page.screenshot(path=str(OUT / "dashboard-home.png"), full_page=True)
+
+    page.get_by_label("품목 검색").fill("배추")
+    page.get_by_role("button", name="검색").click()
+    expect(page).to_have_url(BASE + "/detail/cabbage/high")
     heading = page.get_by_role("heading", name="ML 실험 및 모델 성능")
     expect(heading).to_be_visible(timeout=30000)
-    expect(page.get_by_role("img", name="과거 도매 가격 추이")).to_be_visible()
-    expect(page.get_by_text("등록된 품목/등급: 12", exact=False)).to_be_visible()
-    expect(page.get_by_role("button", name="배추")).to_have_attribute("aria-pressed", "true")
+    expect(page.get_by_role("img", name="도매가격 추이")).to_be_visible()
     expect(page.get_by_text("Training code SHA-256:", exact=False)).to_be_visible()
     page.screenshot(path=str(OUT / "dashboard-desktop.png"), full_page=True)
-
-    with page.expect_response(lambda r: "/api/forecast/onion/HIGH" in r.url and r.ok):
-        page.get_by_role("button", name="양파").click()
-    expect(page.get_by_role("heading", name="양파 · 상 등급 도매가격 추이")).to_be_visible()
-    with page.expect_response(lambda r: "/api/forecast/onion/SPECIAL" in r.url and r.ok):
-        page.get_by_label("등급", exact=True).select_option("SPECIAL")
-    expect(page.get_by_role("heading", name="양파 · 특 등급 도매가격 추이")).to_be_visible()
-    with page.expect_response(lambda r: "/api/series/onion/SPECIAL?period=weekly" in r.url and r.ok):
-        page.get_by_label("조회 기간").select_option("weekly")
-    expect(page.get_by_label("조회 기간")).to_have_value("weekly")
-    with page.expect_response(lambda r: "/api/series/onion/SPECIAL?period=monthly" in r.url and r.ok):
-        page.get_by_label("조회 기간").select_option("monthly")
-    expect(page.get_by_label("조회 기간")).to_have_value("monthly")
-    expect(heading).to_be_visible()
+    page.get_by_role("button", name="가락시장 반입량", exact=False).click()
+    expect(page.get_by_role("img", name="반입량 추이")).to_be_visible()
+    page.get_by_role("button", name="가락시장 도매가격", exact=False).click()
+    page.get_by_label("품목 검색").fill("양파특")
+    page.get_by_role("button", name="검색").click()
+    expect(page).to_have_url(BASE + "/detail/onion/special")
+    expect(page.get_by_role("heading", name="양파 · 특 등급 도매가격 추이")).to_be_visible(timeout=30000)
+    for period, label in (("weekly", "주"), ("monthly", "월")):
+        with page.expect_response(lambda r: "/api/series/onion/SPECIAL?period="+period in r.url and r.ok):
+            page.get_by_role("button", name=label, exact=True).click()
+        expect(page.get_by_role("button", name=label, exact=True)).to_have_attribute("aria-pressed", "true")
+        expect(heading).to_be_visible()
     page.screenshot(path=str(OUT / "dashboard-onion-monthly.png"), full_page=True)
     assert not errors, errors
     page.close()
-
     mobile = browser.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=1, is_mobile=True, has_touch=True)
     mobile.goto(BASE, wait_until="domcontentloaded")
+    expect(mobile.locator(".price-card")).to_have_count(6, timeout=30000)
+    assert mobile.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
+    mobile.locator(".category").filter(has_text="배추").click()
     expect(mobile.get_by_role("heading", name="ML 실험 및 모델 성능")).to_be_visible(timeout=30000)
     assert mobile.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
     mobile.screenshot(path=str(OUT / "dashboard-mobile.png"), full_page=True)

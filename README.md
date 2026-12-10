@@ -82,6 +82,7 @@ flowchart LR
 ```
 
 - [app/](app/README.md): 배치, API, React, Docker/Nginx, 선택적 systemd 타이머
+- [원본 팀 UI 복원](docs/frontend-restoration.md): 홈·상세 화면 및 팀 로고/아이콘, 현재 API 연동
 - [rebuild/](rebuild/README.md): 시계열 검증, 모델 학습, 실험 메타데이터 및 선택적 MLflow
 - 원본 연구 파일과 팀 프로젝트 링크는 그대로 보존
 - [아키텍처](docs/architecture.md) · [개발 로드맵](docs/roadmap.md) · [검증 및 개발 상태](docs/development-status.md)

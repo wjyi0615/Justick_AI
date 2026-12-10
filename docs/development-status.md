@@ -19,3 +19,7 @@ Move five original dated research directories unchanged under data/, archive the
 - Main protection still requires owner settings (connector administration returned 403).
 
 Known limits: historical replay only, no live crawler or original Spring/MySQL deployment; optional MLflow not yet execution-verified. No original checkpoint reproduction.
+
+## Frontend restoration PR
+
+Layout PR #2 merged as `2608d7adea758f1487382ebf574e3eb4a33c43a6`; [integrated CI](https://github.com/wjyi0615/Justick_AI/actions/runs/48501486422) and both model/pipeline CI passed. Current branch restores original frontend design and team assets with local API, preserves experiment evidence and excludes live weather/retail. New frontend CI must pass before merge. Sequence model work remains next after UI verification.
