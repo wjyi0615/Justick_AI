@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       start:
-        description: 'First settlement date to fetch (YYYY-MM-DD). Default: 7 days ago'
+        description: 'First settlement date to fetch (YYYY-MM-DD). Default: a week before the latest stored day'
         required: false
       end:
         description: 'Last settlement date to fetch (YYYY-MM-DD). Default: yesterday'
@@ -49,14 +49,17 @@ jobs:
           START: ${{ inputs.start }}
           END: ${{ inputs.end }}
         run: |
-          python -m app.ingest.kat_sale --out-dir market \
-            --start "${START:-$(date -d '7 days ago' +%F)}" --end "${END:-$(date -d yesterday +%F)}"
+          args=()
+          if [ -n "$START" ]; then args+=(--start "$START"); fi
+          if [ -n "$END" ]; then args+=(--end "$END"); fi
+          python -m app.ingest.kat_sale --out-dir market "${args[@]}"
       - name: Save market data
+        if: ${{ always() }}
         working-directory: market
         run: |
           git add -A
           if ! git diff --cached --quiet; then
-            git commit -m "data: Garak settlements through $(date -d yesterday +%F)"
+            git commit -m "data: Garak settlements fetched $(date +%F)"
             git push origin market-data
           fi
       - name: Train and publish

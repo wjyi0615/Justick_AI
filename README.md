@@ -103,12 +103,15 @@ python -m app.backend.batch --source-dir app-state/market
 
 ## 매일 자동 갱신 (GitHub Actions + Pages)
 
-`.github/workflows/daily-site.yml`이 매일 06:31(KST)에 실행됩니다. 최근 7일치 정산 데이터를 받아 `market-data` 브랜치에 쌓고, 12개 품목·등급을 학습한 뒤, 프론트를 정적 사이트로 빌드해 GitHub Pages에 배포합니다. 사이트는 FastAPI 응답을 그대로 JSON 파일로 내보낸 것을 읽습니다(`app/backend/export_static.py`). 서버는 필요 없습니다. 수집이나 학습이 실패하면 배포하지 않으므로 이전 사이트가 그대로 남습니다.
+`.github/workflows/daily-site.yml`이 매일 06:31(KST)에 실행됩니다. 품목마다 저장된 마지막 날짜의 1주일 전부터 어제까지 정산 데이터를 받아 `market-data` 브랜치에 쌓고(데이터가 없으면 2018-01-01부터), 12개 품목·등급을 학습한 뒤, 프론트를 정적 사이트로 빌드해 GitHub Pages에 배포합니다. 사이트는 FastAPI 응답을 그대로 JSON 파일로 내보낸 것을 읽습니다(`app/backend/export_static.py`). 서버는 필요 없습니다.
+
+일일 호출 한도에 걸리면 그때까지 받은 데이터만 저장하고 학습·배포는 건너뜁니다. 다음 실행이 이어서 받으므로, 처음 백필도 며칠에 걸쳐 저절로 끝나고 빈 기간이 있는 데이터로는 배포하지 않습니다. 실패하면 이전 사이트가 그대로 남습니다.
 
 처음 한 번 필요한 설정:
 1. Settings → Secrets and variables → Actions에 `DATA_GO_KR_KEY` 등록
 2. Settings → Pages → Source를 **GitHub Actions**로 설정
-3. Actions → Daily data and site → Run workflow로 백필. 일일 호출 한도 때문에 `publish`를 끄고 기간을 나눠 실행합니다(예: 2018-01-01~2021-12-31, 다음 날 2022-01-01~어제). 마지막 실행에서 `publish`를 켭니다.
+
+수동 실행(Run workflow)에서는 기간과 `publish` 여부를 지정할 수 있습니다.
 
 ## 2026년 재구현: Reproducible ML Pipeline
 
