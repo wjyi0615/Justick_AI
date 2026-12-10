@@ -15,9 +15,11 @@
 - Eight images and the NotoSansKR font match original `Justick_front` commit `f2a2d37` byte for byte. Weather/retail unavailable labels and historical date notices intentionally differ from the original.
 - Earlier approximate frontend [PR #3](https://github.com/wjyi0615/Justick_AI/pull/3) closed as superseded; branch `feat/original-frontend` kept.
 
-## rebuild/ refactor — in review
+## rebuild/ refactor — merged
 
-Branch `refactor/rebuild-model-registry`: model keys live in one `MODELS` table; grades and the default data directory are defined once. Outputs are byte-identical to main for all 12 series, an XGBoost run, a model comparison and a batch publish (normalized for run IDs and code hashes).
+[PR #6](https://github.com/wjyi0615/Justick_AI/pull/6) merged into main as [`8a5171b`](https://github.com/wjyi0615/Justick_AI/commit/8a5171b73007540af479ad776c55c09603192ad0) (squash, pinned to PR head `6079a28`, base `9b4841a`). Model keys live in one `MODELS` table; grades and the default data directory are defined once.
+- [Rebuild ML pipeline](https://github.com/wjyi0615/Justick_AI/actions/runs/48531752545), [model comparison](https://github.com/wjyi0615/Justick_AI/actions/runs/48531752532) and [integrated CI](https://github.com/wjyi0615/Justick_AI/actions/runs/48531752438) passed at `6079a28`.
+- Outputs matched main byte for byte for all 12 series, an XGBoost run, a model comparison and a batch publish, normalized for run IDs and code hashes. The equivalence script was not committed.
 
 ## Next steps
 
