@@ -65,6 +65,7 @@ flowchart LR
 - [app/](app/README.md): 배치, API, React, Docker/Nginx, 선택적 systemd 타이머
 - [rebuild/](rebuild/README.md): 시계열 검증, 모델 학습, 실험 메타데이터 및 선택적 MLflow
 - 원본 연구 파일과 팀 프로젝트 링크는 그대로 보존
+- [아키텍처](docs/architecture.md) · [개발 로드맵](docs/roadmap.md) · [검증 및 개발 상태](docs/development-status.md)
 
 새 백엔드는 FastAPI/SQLite이며 원래 Spring/MySQL 구현과 다릅니다. 실시간 크롤러, 소매가격·날씨, 기존 UI와 온라인 EWC 업데이트는 재현하지 않았습니다. 신규 CSV를 넣어 배치 재실행은 가능하지만, 현재 시장 예측 서비스로 검증된 것이 아닙니다.
 

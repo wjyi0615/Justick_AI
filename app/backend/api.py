@@ -56,6 +56,9 @@ def create_app(db_path: Path):
         meta = json.loads(active["metadata"])
         return {"run_id": active["id"], "as_of": active["as_of"],
                 "model": meta["model"], "dataset_sha256": meta["dataset_sha256"],
+                "training_code_sha256": meta.get("training_code_sha256"),
+                "git": meta.get("git"), "model_params": meta.get("model_params"),
+                "versions": meta.get("versions"), "cutoff": meta.get("cutoff"),
                 "evaluation": meta["evaluation"], "forecasts": [dict(row) for row in rows],
                 "notice": "Historical replay, not a current market forecast."}
 

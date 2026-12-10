@@ -60,6 +60,8 @@ def test_end_to_end(tmp_path):
     result = run("cabbage", "SPECIAL", path, tmp_path / "runs", 45, (1, 7, 28))
     meta = json.loads((result / "metadata.json").read_text())
     assert meta["dataset_sha256"] == sha256(path)
+    assert meta["training_code_sha256"] == sha256(Path(__file__).resolve().parents[1] / "justick.py")
+    assert meta["versions"]["python"]
     assert len(meta["evaluation"]) == 3
     for e in meta["evaluation"]:
         assert e["train_last_target"] <= meta["cutoff"] < e["test_first_origin"]

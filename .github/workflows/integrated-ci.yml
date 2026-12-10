@@ -46,6 +46,24 @@ jobs:
           curl --fail --retry 20 --retry-connrefused --retry-delay 3 http://localhost:8080/
           curl --fail http://localhost:8080/api/health
           curl --fail http://localhost:8080/api/forecast/cabbage/HIGH
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install browser test dependencies
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          sudo apt-get install -y fonts-noto-cjk
+      - name: Verify interactive dashboard and export evidence
+        run: |
+          python app/tests/browser_smoke.py
+          cat evidence/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integrated-dashboard-evidence
+          path: evidence/
+          if-no-files-found: warn
       - if: always()
         run: docker compose logs --tail 100
       - if: always()

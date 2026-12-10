@@ -43,4 +43,7 @@ def test_real_data_batch(tmp_path):
         assert [f["horizon"] for f in r.json()["forecasts"]] == [1,7,28]
         assert r.json()["as_of"] == "2025-06-10"
         assert len(r.json()["evaluation"]) == 3
+        assert len(r.json()["training_code_sha256"]) == 64
+        assert r.json()["versions"]["python"]
+        assert r.json()["model_params"]["random_state"] == 42
         assert len(client.get("/api/series/cabbage/HIGH").json()) == 90

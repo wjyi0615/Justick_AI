@@ -6,6 +6,7 @@ import hashlib
 import html
 import json
 import math
+import platform
 import subprocess
 import uuid
 from datetime import datetime, timezone
@@ -159,6 +160,7 @@ def log_mlflow(uri: str, run_dir: Path, metadata: dict):
         mlflow.log_params({"crop": metadata["crop"], "grade": metadata["grade"],
                            "cutoff": metadata["cutoff"], "dataset_sha256": metadata["dataset_sha256"],
                            "code_commit": metadata["git"]["commit"] or "unknown",
+                           "training_code_sha256": metadata["training_code_sha256"],
                            "seed": SEED, "horizons": ",".join(map(str, metadata["horizons"])),
                            "model_params": json.dumps(metadata["model_params"], sort_keys=True)})
         for e in metadata["evaluation"]:
@@ -217,11 +219,12 @@ def run(crop: str, grade: str, source: Path, out: Path, holdout_days: int = 90,
     metadata = {
         "run_id": run_id, "crop": crop, "grade": grade,
         "dataset": str(source), "dataset_sha256": digest, "git": git_state(),
+        "training_code_sha256": sha256(Path(__file__)),
         "source_rows_for_grade": len(series), "first_date": str(series["date"].min().date()),
         "as_of": str(latest.date()), "cutoff": str(cutoff.date()), "holdout_days": holdout_days,
         "horizons": list(horizons), "features": FEATURES, "seed": SEED,
         "model": "HistGradientBoostingRegressor", "model_params": model_factory().get_params(),
-        "versions": {"numpy": np.__version__, "pandas": pd.__version__, "sklearn": sklearn.__version__,
+        "versions": {"python": platform.python_version(), "numpy": np.__version__, "pandas": pd.__version__, "sklearn": sklearn.__version__,
                      "joblib": joblib.__version__},
         "evaluation": evaluations,
         "protocol": "fixed model; train target <= cutoff; test origin > cutoff; exact calendar date",

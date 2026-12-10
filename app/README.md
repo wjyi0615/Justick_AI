@@ -41,3 +41,7 @@ cd app/frontend && npm install && npm run build
 ```
 
 See [original implementation references](../README.md) and [evaluation protocol](../rebuild/README.md).
+
+## Browser and metric evidence
+
+With the Compose demo running and 12 series published, install `playwright==1.51.0`, run `python -m playwright install chromium`, then `python app/tests/browser_smoke.py` from the repository root. This checks all published series and interactive selectors and writes `evidence/metrics.csv`, `forecast-evidence.json`, `summary.md` and screenshots. The integrated CI uploads the generated files; a workflow definition alone is not evidence of execution.
