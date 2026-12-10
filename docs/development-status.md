@@ -15,9 +15,13 @@
 - Eight images and the NotoSansKR font match original `Justick_front` commit `f2a2d37` byte for byte. Weather/retail unavailable labels and historical date notices intentionally differ from the original.
 - Earlier approximate frontend [PR #3](https://github.com/wjyi0615/Justick_AI/pull/3) closed as superseded; branch `feat/original-frontend` kept.
 
+## rebuild/ refactor — in review
+
+Branch `refactor/rebuild-model-registry`: model keys live in one `MODELS` table; grades and the default data directory are defined once. Outputs are byte-identical to main for all 12 series, an XGBoost run, a model comparison and a batch publish (normalized for run IDs and code hashes).
+
 ## Next steps
 
-- Phase 2: common fit/predict/save/load model contract and XGBoost baseline comparison, then LSTM and DLinear adapters and EWC evaluation. Verified MLflow integration, lineage, registry and serving follow. AI agents remain out of scope.
+- Phase 2: the shared estimator contract and optional XGBoost comparison already exist in `rebuild/`. Next are LSTM and DLinear adapters and EWC evaluation. Verified MLflow integration, lineage, registry and serving follow. AI agents remain out of scope.
 - Start each new branch from updated main; merge only after all CI checks pass.
 - Main protection still requires owner settings (connector administration returned 403).
 
