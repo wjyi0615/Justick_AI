@@ -5,7 +5,11 @@
 - Only read relevant historical files; never load untrusted serialized model files. No credentials or production data in Git.
 - Keep calendar-horizon labels and feature availability explicit; evaluate on time-separated holdout data against persistence.
 - Never claim a historical replay is a live forecast. Separate verified features, unverified code and future plans.
-- Prefer small reviewable commits; run appropriate tests and update status with exact commit/run links. Do not merge or publish a deployment without user authorization.
+- Never commit or push directly to main, force-push, or delete main.
+- For each new task, start a fresh feature/fix branch from the latest main; one focused PR per task. Fix failures on that PR's branch, rather than opening unrelated work on it.
+- Before merging, verify the exact PR head, base freshness, mergeability, and successful results of Rebuild ML pipeline (test), Model comparison (compare), and Integrated Justick (including Integration gate). Do not treat missing, skipped, cancelled or failed checks as success.
+- The owner authorizes merging verified PRs as the normal workflow; use the GitHub PR merge endpoint with expected head SHA, not a direct update of main. Do not bypass protection or publish a deployment without separate authorization.
+- After merge, verify main and start the next task from the updated main. Update status with exact commit/run links. The current bootstrap PR #1 is the exception to the one-task scope because it contains prior work.
 - Current scope excludes AI agents, MCP and LLM report generation.
 
 ## Commands

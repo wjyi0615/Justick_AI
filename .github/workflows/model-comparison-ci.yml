@@ -1,15 +1,13 @@
 name: Model comparison
 on:
   pull_request:
-    paths:
-      - 'rebuild/**'
-      - '.github/workflows/model-comparison-ci.yml'
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   compare:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       OMP_NUM_THREADS: '2'
     steps:
