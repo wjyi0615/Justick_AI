@@ -1,0 +1,23 @@
+name: katSale probe
+on:
+  push:
+    branches: [feat/actions-probe]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r app/requirements.txt
+      - name: Fetch one known day from GitHub-hosted runner
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: |
+          curl -s https://ipinfo.io/country || true
+          python -m app.ingest.kat_sale --crop radish --start 2025-06-10 --end 2025-06-10 --out-dir /tmp/market
+          cat /tmp/market/radish_separated.csv
