@@ -30,7 +30,7 @@ def test_model_contract_and_serialization(key, tmp_path):
 def test_comparison_on_historical_data(tmp_path):
     pytest.importorskip("xgboost")
     root = Path(__file__).resolve().parents[2]
-    path = compare("cabbage", "HIGH", root / "Data_250610/cabbage_separated.csv",
+    path = compare("cabbage", "HIGH", root / "data/Data_250610/cabbage_separated.csv",
                    tmp_path / "comparison")
     results = pd.read_csv(path / "comparison.csv")
     assert len(results) == 6

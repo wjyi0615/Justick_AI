@@ -36,13 +36,32 @@ flowchart LR
 
 | 연구 단계 | 코드 및 데이터 |
 | --- | --- |
-| 초기 EDA / 모델 비교 | [Data_250409](Data_250409/) |
-| 지속학습 실험 | [Data_250520](Data_250520/) |
-| 품목별 모델 비교 | [Data_250601](Data_250601/) |
-| 학습 · 갱신 · CSV 출력 | [Data_250605](Data_250605/) |
-| 최종 과거 데이터 스냅샷 | [Data_250610](Data_250610/) |
+| 초기 EDA / 모델 비교 | [Data_250409](data/Data_250409/) |
+| 지속학습 실험 | [Data_250520](data/Data_250520/) |
+| 품목별 모델 비교 | [Data_250601](data/Data_250601/) |
+| 학습 · 갱신 · CSV 출력 | [Data_250605](data/Data_250605/) |
+| 최종 과거 데이터 스냅샷 | [Data_250610](data/Data_250610/) |
 
-[기존 README 보관본](docs/legacy-readme.md) · [기말 발표 자료](week15_%EA%B8%B0%EB%A7%90%EB%B0%9C%ED%91%9C_%EB%86%8D%EC%82%B0%EB%AC%BC%20%EA%B0%80%EA%B2%A9%20%EC%98%88%EC%B8%A1%20%EC%84%9C%EB%B9%84%EC%8A%A4.pdf)
+[기존 README 보관본](docs/legacy-readme.md) · [기말 발표 자료](docs/presentations/week15_%EA%B8%B0%EB%A7%90%EB%B0%9C%ED%91%9C_%EB%86%8D%EC%82%B0%EB%AC%BC%20%EA%B0%80%EA%B2%A9%20%EC%98%88%EC%B8%A1%20%EC%84%9C%EB%B9%84%EC%8A%A4.pdf)
+
+## 저장소 구조
+
+```text
+Justick_AI/
+├── data/                 # 2025년 날짜별 데이터·실험 기록 (원본 보존)
+├── rebuild/              # 재현 가능한 ML 학습·평가·모델 비교
+├── app/
+│   ├── backend/          # 배치 처리, API, SQLite
+│   ├── frontend/         # React 대시보드
+│   ├── deploy/           # Docker, Nginx, systemd
+│   └── tests/            # API 및 브라우저 검증
+├── docs/
+│   └── presentations/    # 기존 캡스톤 발표 자료
+├── .github/workflows/    # CI
+└── compose.yaml
+```
+
+기본 데이터셋은 [data/Data_250610/](data/Data_250610/)의 6개 CSV입니다. 다른 연구 스냅샷은 [data/README.md](data/README.md)에서 확인할 수 있습니다. 생성되는 모델·실험 결과는 기존과 같이 `rebuild/runs/` 또는 `app-state/`에 저장되며 원본 데이터를 덮어쓰지 않습니다.
 
 ## 2026년 통합 재구현: Justick Integrated Demo
 

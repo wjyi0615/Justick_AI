@@ -28,7 +28,7 @@ def batch(source_dir, state_dir, crops=CROPS, grades=("HIGH", "SPECIAL"), as_of=
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source-dir", type=Path, default=ROOT / "Data_250610")
+    parser.add_argument("--source-dir", type=Path, default=ROOT / "data/Data_250610")
     parser.add_argument("--state-dir", type=Path, default=Path(os.getenv("JUSTICK_STATE", "app-state")))
     parser.add_argument("--crop", choices=CROPS, action="append")
     parser.add_argument("--grade", choices=("HIGH", "SPECIAL"), action="append")

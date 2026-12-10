@@ -60,7 +60,7 @@ def main():
     p.add_argument("--as-of")
     args = p.parse_args()
     path = compare(args.crop, args.grade,
-                   args.source or ROOT / "Data_250610" / f"{args.crop}_separated.csv",
+                   args.source or ROOT / "data/Data_250610" / f"{args.crop}_separated.csv",
                    args.out, tuple(args.models), args.holdout_days, args.as_of)
     print((path / "comparison.csv").read_text(encoding="utf-8"))
 
