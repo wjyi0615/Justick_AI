@@ -1,0 +1,28 @@
+name: Rebuild ML pipeline
+on:
+  pull_request:
+    paths:
+      - 'rebuild/**'
+      - '.github/workflows/rebuild-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r rebuild/requirements.txt
+      - run: python -m pytest rebuild/tests -q
+      - name: Historical data smoke test
+        run: python rebuild/justick.py --crop cabbage --grade HIGH --out rebuild/runs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: historical-cabbage-run
+          path: rebuild/runs/
+          if-no-files-found: error
