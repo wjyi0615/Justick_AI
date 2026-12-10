@@ -1,0 +1,61 @@
+import json
+from datetime import date
+from pathlib import Path
+
+import pandas as pd
+
+from app.ingest.kat_sale import GARAK, daily_prices, fetch_day, ingest
+from rebuild.justick import load_series
+
+# Real katSale response for Garak radish on 2025-06-10, trimmed to the fields ingestion reads.
+FIXTURE = json.loads((Path(__file__).parent / "fixtures" / "katsale_radish_2025-06-10.json")
+                     .read_text(encoding="utf-8"))["response"]["body"]
+DAY = date(2025, 6, 10)
+
+
+def paged(body, size):
+    calls = []
+
+    def fetch(params):
+        calls.append(params)
+        items = body["items"]["item"]
+        start = (params["pageNo"] - 1) * size
+        return {**body, "items": {"item": items[start:start + size]}}
+
+    return fetch, calls
+
+
+def test_daily_price_is_volume_weighted_per_display_unit():
+    rows = daily_prices(FIXTURE["items"]["item"], "radish", DAY)
+    by_rate = {r["rate"]: r for r in rows}
+    assert by_rate["SPECIAL"]["avg_price"] == round(245_673_800 / 485_960 * 20)
+    assert by_rate["SPECIAL"]["intake"] == 485.96
+    assert by_rate["HIGH"]["avg_price"] == round(29_574_200 / 80_280 * 20)
+    assert by_rate["HIGH"]["intake"] == 80.28
+
+
+def test_fetch_day_follows_pages_for_one_market_crop_and_date():
+    fetch, calls = paged(FIXTURE, 7)
+    rows = fetch_day(fetch, "radish", DAY, page_size=7)
+    assert len(rows) == 18
+    assert [c["pageNo"] for c in calls] == [1, 2, 3]
+    assert {(c["cond[whsl_mrkt_cd::EQ]"], c["cond[trd_clcln_ymd::EQ]"],
+             c["cond[gds_lclsf_cd::EQ]"], c["cond[gds_mclsf_cd::EQ]"]) for c in calls} == {
+        (GARAK, "2025-06-10", "11", "01")}
+
+
+def test_ingest_writes_a_series_the_pipeline_reads_and_skips_known_days(tmp_path):
+    def fetch(params):
+        if params["cond[trd_clcln_ymd::EQ]"] == "2025-06-10":
+            return FIXTURE
+        return {"items": {"item": []}, "totalCount": 0}
+
+    assert ingest(fetch, tmp_path, date(2025, 6, 9), DAY, crops=("radish",)) == 2
+    series = load_series(tmp_path / "radish_separated.csv", "SPECIAL")
+    assert series["date"].tolist() == [pd.Timestamp(DAY)]
+    assert series["avg_price"].tolist() == [10111]
+
+    assert ingest(fetch, tmp_path, DAY, DAY, crops=("radish",)) == 0
+    csv = pd.read_csv(tmp_path / "radish_separated.csv")
+    assert sorted(csv["rate"]) == ["HIGH", "SPECIAL"]
+    assert csv["gap"].tolist() == [0, 0]
