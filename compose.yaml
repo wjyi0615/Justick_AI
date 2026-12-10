@@ -1,0 +1,33 @@
+services:
+  batch:
+    build:
+      context: .
+      dockerfile: app/deploy/backend.Dockerfile
+    command: ["python", "-m", "app.backend.batch"]
+    volumes:
+      - justick-state:/state
+  api:
+    build:
+      context: .
+      dockerfile: app/deploy/backend.Dockerfile
+    depends_on:
+      batch:
+        condition: service_completed_successfully
+    volumes:
+      - justick-state:/state
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+  web:
+    build:
+      context: .
+      dockerfile: app/deploy/frontend.Dockerfile
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:80"
+volumes:
+  justick-state:

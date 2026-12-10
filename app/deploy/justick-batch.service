@@ -1,0 +1,9 @@
+[Unit]
+Description=Justick local snapshot batch (demo)
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/Justick_AI
+ExecStart=/usr/bin/docker compose run --rm batch

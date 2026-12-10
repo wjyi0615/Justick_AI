@@ -1,119 +1,92 @@
-# Justick_AI
-캡스톤 디자인(2)
+# Justick AI | 딱대
 
-**web url**
-http://justick.iptime.org/
+**가락시장 농산물 가격 예측 · 지속학습 · ML 파이프라인**
 
-Front
-https://github.com/Cha-nu/Justick_front/
+중앙대학교 캡스톤디자인(2), 2025.03–2025.06 · 3인 팀 프로젝트
 
-server
-https://github.com/Cha-nu/Justick_server
+농산물 도매가격과 반입량을 분석하여 배추, 양파, 감자, 무, 고구마, 토마토의 가격 예측 결과를 제공하는 서비스입니다. AI 모듈을 담당하여 시계열 모델 비교, 학습 및 갱신 방식을 연구했습니다.
 
-system
-https://github.com/Cha-nu/Justick_system
+## 서비스 구성
 
-**AI**
-https://github.com/wjyi0615/Justick_AI
+```mermaid
+flowchart LR
+    A["가락시장 데이터"] --> B["Crawler / Preprocessing"]
+    B --> C["Justick AI / Prediction Manager"]
+    C --> D["Prediction CSV"]
+    D --> E["Backend API / Database"]
+    E --> F["React Web"]
+    G["systemd timers"] --> B
+```
 
-## 🌾 농산물 가격 예측 시스템
+| 구성 요소 | 저장소 |
+| --- | --- |
+| AI 연구 및 모델 | [Justick_AI](https://github.com/wjyi0615/Justick_AI) |
+| 데이터 수집 · 예측 실행 · 업로드 | [Justick_system](https://github.com/Cha-nu/Justick_system) |
+| 프론트엔드 | [Justick_front](https://github.com/Cha-nu/Justick_front/) |
+| 배포 및 스케줄러 설정 | [Justick_server](https://github.com/Cha-nu/Justick_server) |
 
-**작물별 시계열 특성에 따라 최적화된 모델을 자동 선택하고,  
-단기 추세와 계절성까지 반영하는 지능형 농산물 예측 플랫폼입니다.**
+기존 웹 주소: [justick.iptime.org](http://justick.iptime.org/) (현재 서비스 가동 여부 미확인)
 
----
+## 2025년 캡스톤 연구
 
-## 📌 프로젝트 개요
+- 품목별 HIGH(상), SPECIAL(특) 등급의 가격 및 반입량 분석
+- XGBoost, LSTM, DLinear 등 모델 비교와 EWC 기반 지속학습 실험
+- 1·7·28일 예측 결과를 결합하는 Prediction Manager 및 모델 갱신 코드
+- 예측 결과를 CSV로 출력하고 팀 시스템에서 API로 전송
 
-**딱대(Justick)** 는 국내 최대 도매시장인 **가락시장**의 농산물 시세 데이터를 기반으로,  
-소비자와 판매자, 유통업자, 정책 입안자에게 **내일의 도매가를 예측하여 제공**하는 머신러닝 기반 예측 플랫폼입니다.
+| 연구 단계 | 코드 및 데이터 |
+| --- | --- |
+| 초기 EDA / 모델 비교 | [Data_250409](Data_250409/) |
+| 지속학습 실험 | [Data_250520](Data_250520/) |
+| 품목별 모델 비교 | [Data_250601](Data_250601/) |
+| 학습 · 갱신 · CSV 출력 | [Data_250605](Data_250605/) |
+| 최종 과거 데이터 스냅샷 | [Data_250610](Data_250610/) |
 
----
+[기존 README 보관본](docs/legacy-readme.md) · [기말 발표 자료](week15_%EA%B8%B0%EB%A7%90%EB%B0%9C%ED%91%9C_%EB%86%8D%EC%82%B0%EB%AC%BC%20%EA%B0%80%EA%B2%A9%20%EC%98%88%EC%B8%A1%20%EC%84%9C%EB%B9%84%EC%8A%A4.pdf)
 
-## 💡 핵심 기능
+## 2026년 통합 재구현: Justick Integrated Demo
 
-- 원하는 **농산물 도매 시세 정보 조회**  
-- **과거 시세 변동 추이 시각화** (월별 그래프 제공)
-- 작물에 따라 DLinear, XGBoost, **LSTM+EWC, DoubleAdapt** 등 **맞춤형 모델 자동 적용**
-- **LSTM + EWC 기반 지속학습(Continual Learning)** 으로 **매일 업데이트되는 데이터를 반영**
-- **1일, 7일, 28일 단위 예측** 결과 제공
----
+기존 팀 서비스의 데이터 수집·예측·API·웹·배포 구조를 참고하여 독립 실행형 데모를 새로 작성했습니다. 원본 팀원 코드는 복제하지 않았으며 위 저장소에 원래 기여를 명시합니다.
 
-## 🧠 사용된 예측 기법
+```bash
+docker compose up --build
+```
 
-### 🔁 LSTM (Long Short-Term Memory)
+실행 후 [http://localhost:8080](http://localhost:8080)에서 과거 가격 조회, 1·7·28일 예측, 모델 평가와 실행 이력을 확인할 수 있습니다.
 
-- 시계열 데이터를 처리하기 위한 순환 신경망(RNN)의 확장 모델
-- 가격, 물량, 격차 등 **시간에 따른 변화를 모델링**하는 데 강점을 가짐
+```mermaid
+flowchart LR
+    A[Historical CSV] --> B[Batch / ML Pipeline]
+    B --> C[SQLite / Artifacts]
+    C --> D[FastAPI]
+    D --> E[Nginx / React]
+```
 
-### 🧠 EWC (Elastic Weight Consolidation)
+- [app/](app/README.md): 배치, API, React, Docker/Nginx, 선택적 systemd 타이머
+- [rebuild/](rebuild/README.md): 시계열 검증, 모델 학습, 실험 메타데이터 및 선택적 MLflow
+- 원본 연구 파일과 팀 프로젝트 링크는 그대로 보존
+- [아키텍처](docs/architecture.md) · [개발 로드맵](docs/roadmap.md) · [검증 및 개발 상태](docs/development-status.md)
 
-- **기존 학습 정보를 잊지 않도록 제약을 거는 손실 함수**
-- 새로운 날짜가 추가될 때마다, **기존 모델의 중요한 파라미터를 보존**하면서 점진적 학습
+새 백엔드는 FastAPI/SQLite이며 원래 Spring/MySQL 구현과 다릅니다. 실시간 크롤러, 소매가격·날씨, 기존 UI와 온라인 EWC 업데이트는 재현하지 않았습니다. 신규 CSV를 넣어 배치 재실행은 가능하지만, 현재 시장 예측 서비스로 검증된 것이 아닙니다.
 
-### ⚡ DLinear (Decomposition Linear Model)
-- 시계열 데이터를 **trend + seasonal 성분으로 분해** 후 각각 선형 예측
-- **패턴이 명확하고 반복적인 작물에 경량/고속 처리에 적합**
+## 2026년 재구현: Reproducible ML Pipeline
 
-### 🌱 DoubleAdapt (Meta Learning 기반)
-- **데이터 수가 적고 불확실성이 높은 작물**을 위한 메타러닝 기반 적응 예측
-- 작물마다 모델을 **few-shot 방식으로 빠르게 적응**
----
+기존 노트북 및 서비스 코드는 보존하고, 과거 데이터를 이용해 별도의 재현 가능한 오프라인 학습 파이프라인을 추가했습니다. 기존 LSTM/EWC 배포 모델의 동일한 재구현이 아니라, 데이터 누수 방지와 실험 추적을 검증하기 위한 새로운 기준 구현입니다.
 
-## 📊 사용 데이터 및 피처
+- 시간 순서 기반 학습·평가 분리 및 정확한 달력 날짜 기준 1·7·28일 예측
+- 기준 모델(마지막 관측 가격)과 Gradient Boosting 모델 비교
+- 데이터 해시, 코드 버전, 학습 조건, 평가 지표, 모델 파일 기록
+- 예측 CSV, 검증 CSV, 메타데이터 JSON, HTML 결과 보고서 생성
+- 선택적 MLflow 실험 기록 연동
+- 공통 모델 인터페이스 및 선택적 XGBoost 비교 실험 (기본 웹 모델은 기존 Gradient Boosting 유지)
 
-- 데이터 출처: 가락시장 농산물 도매가
-- 사용 대상: 양파, 배추, 무, 감자, 고구마, 토마토(HIGH,Speacial 등급)
-- 주요 입력 피처:
-  - intake (반입량)
-  - gap (전일대비 반입 격차)
-  - price_diff (이전일 대비 가격 차이)
-  - rolling_mean / rolling_std (3일 이동 평균 및 표준편차)
-  - sin_day / cos_day (연중 주기 특성)
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r rebuild/requirements.txt
+python rebuild/justick.py --crop cabbage --grade HIGH --out rebuild/runs
+```
 
----
+자세한 실행법과 평가 방법: [rebuild/README.md](rebuild/README.md)
 
-## 🛠 기술 스택
-
-| 영역        | 기술                                    |
-| --------- | ------------------------------------- |
-| **프론트엔드** | React, Figma                          |
-| **백엔드**   | Spring Boot, MySQL                    |
-| **머신러닝**  | Python, PyTorch, Pandas, Scikit-learn |
-| **배포**    | AWS EC2, Docker, Kubernetes   |
-
-
-## 🙋 팀 소개
-
-| 이름  | 역할                  |
-| --- | ------------------- |
-| 이우중 | 데이터 분석 / 머신러닝   |
-| 배성빈 | 프론트엔드 / 머신러닝        |
-| 이찬우 | 백엔드 / 데이터 처리 |
-
----
-
-## 📚 참고 논문 / 기술 기반
-
-- **EWC**  
-  *Overcoming catastrophic forgetting in neural networks*, Kirkpatrick et al., 2017 (PNAS)  
-  👉 [arXiv:1612.00796](https://arxiv.org/abs/1612.00796)
-
-- **DLinear**  
-  *Time Series is a Special Sequence: Forecasting with Decomposition and Graph Neural Networks*, Zeng et al., NeurIPS 2022  
-  👉 [arXiv:2210.03629](https://arxiv.org/abs/2210.03629)
-
-- **DoubleAdapt**  
-  *Few-shot Adaptive Time Series Forecasting via Meta-Learning*, Zhang et al., ICLR 2023  
-  👉 [arXiv:2210.10088](https://arxiv.org/abs/2210.10088)
-
-- **XGBoost**  
-  *XGBoost: A Scalable Tree Boosting System*, Chen & Guestrin, KDD 2016  
-  👉 [ACM Digital Library](https://dl.acm.org/doi/10.1145/2939672.2939785)
-
-- [Attention is All You Need (Self-Attention)](https://arxiv.org/abs/1706.03762)  
-- [가락시장 공식 사이트 (데이터 출처)](http://www.garak.co.kr/)
-
-
-
-
+재구현은 과거 데이터에 대한 오프라인 실험이며, 실시간 서비스 연결, 원래 모델 체크포인트 재현, 운영 배포 및 실제 시장의 미래 예측 정확도를 보장하지 않습니다.
