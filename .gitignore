@@ -7,3 +7,6 @@ __pycache__/
 evidence/
 
 .ipynb_checkpoints/
+
+node_modules/
+app/frontend/dist/
