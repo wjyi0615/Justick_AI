@@ -94,7 +94,7 @@ def verify_browser(browser):
             page.get_by_role("button", name=label, exact=True).click()
         expect(page.get_by_role("button", name=label, exact=True)).to_have_attribute("aria-pressed", "true")
         expect(page.get_by_role("img", name="과거 도매 가격 추이")).to_be_visible()
-    expect(page.get_by_text("예측가 (1·7·28일)", exact=True)).to_have_count(0)
+        expect(page.get_by_text(f"예측가 (해당 {label} 평균)", exact=True)).to_be_visible()
     page.screenshot(path=str(OUT / "dashboard-onion-monthly.png"), full_page=True)
 
     page.get_by_role("button", name="가락시장 반입량", exact=False).click()
