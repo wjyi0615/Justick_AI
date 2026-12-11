@@ -1,4 +1,4 @@
-# Development status — 2026-12-10
+# Development status — 2026-12-11
 
 ## Verified baseline
 
@@ -21,10 +21,43 @@
 - [Rebuild ML pipeline](https://github.com/wjyi0615/Justick_AI/actions/runs/48531752545), [model comparison](https://github.com/wjyi0615/Justick_AI/actions/runs/48531752532) and [integrated CI](https://github.com/wjyi0615/Justick_AI/actions/runs/48531752438) passed at `6079a28`.
 - Outputs matched main byte for byte for all 12 series, an XGBoost run, a model comparison and a batch publish, normalized for run IDs and code hashes. The equivalence script was not committed.
 
+## Live data, daily site, MLflow and promotion — merged
+
+All merged by squash, pinned to the PR head, after the 6 checks (test, compare, backend, frontend, compose, Integration gate) passed.
+
+| PR | Commit | Change |
+| --- | --- | --- |
+| [#8](https://github.com/wjyi0615/Justick_AI/pull/8) | `fd48f34` | `AGENTS.md`: pstack working style and multi-agent rules |
+| [#9](https://github.com/wjyi0615/Justick_AI/pull/9) | `28690cd` | katSale API ingestion (Garak, 6 crops, special/high) |
+| [#10](https://github.com/wjyi0615/Justick_AI/pull/10) | `8f88cd5` | Daily workflow: ingest, train, static export, GitHub Pages |
+| [#11](https://github.com/wjyi0615/Justick_AI/pull/11) | `bf692b2` | Resume ingestion from stored days; no deploy with a gap |
+| [#12](https://github.com/wjyi0615/Justick_AI/pull/12) | `fa68121` | Retry transport errors and 5xx |
+| [#13](https://github.com/wjyi0615/Justick_AI/pull/13) | `b7a3e46` | Exclude settlement corrections (negative prices) |
+| [#14](https://github.com/wjyi0615/Justick_AI/pull/14) | `a5643cd` | Skip series too sparse to evaluate |
+| [#15](https://github.com/wjyi0615/Justick_AI/pull/15) | `ab56f5a` | Second schedule at 12:31 KST |
+| [#16](https://github.com/wjyi0615/Justick_AI/pull/16) | `491202d` | Forecasts on weekly and monthly charts |
+| [#17](https://github.com/wjyi0615/Justick_AI/pull/17) | `5eda9f3` | Onion shown as special grade only |
+| [#18](https://github.com/wjyi0615/Justick_AI/pull/18) | `46af763` | MLflow tracking (SQLite on `mlflow-data`) |
+| [#19](https://github.com/wjyi0615/Justick_AI/pull/19) | `bbafc2a` | Promotion gate and registry `champion` alias |
+
+Latest verified deploy: [run 48767446168](https://github.com/wjyi0615/Justick_AI/actions/runs/48767446168) at `bbafc2a`, site https://wjyi0615.github.io/Justick_AI/
+
+- 11 of 12 series published; onion/HIGH skipped (2 trading days in the latest 90 days).
+- h7: 6 of 11 series have lower model MAE than persistence.
+- Champions: XGBoost 5 (potato H/S, radish H/S, sweet potato H), HGB 2 (cabbage S, onion S), persistence 4 (cabbage H, sweet potato S, tomato H/S).
+- Batch with two candidates: about 27 s locally. `mlflow.db` 1.2–1.4 MB; a simulated 30 days of runs grew `.git` by about 1.8 MB.
+- Local tests: 26 passed.
+
+## Data state
+
+`market-data` holds 2018-01-03 to 2021-12-31 and 2025-01-03 to 2026-12-10. 2022–2024 is not yet fetched (a scheduled backfill run covers it). katSale values differ from the 2025 NongNet snapshot in `data/Data_250610`, so the two sources are not mixed.
+
 ## Next steps
 
-- Phase 2: the shared estimator contract and optional XGBoost comparison already exist in `rebuild/`. Next are LSTM and DLinear adapters and EWC evaluation. Verified MLflow integration, lineage, registry and serving follow. AI agents remain out of scope.
+- Fill 2022–2024 and compare scores before and after.
+- A PyTorch sequence model as a third candidate through the same gate.
+- Alerts on failed runs and stale data; run and promotion history on the site.
 - Start each new branch from updated main; merge only after all CI checks pass.
 - Main protection still requires owner settings (connector administration returned 403).
 
-Known limits: historical replay only, no live crawler or original Spring/MySQL deployment; optional MLflow not yet execution-verified. No original checkpoint reproduction.
+Known limits: no original Spring/MySQL deployment; daily retraining from scratch, no EWC; no original checkpoint reproduction. Model files are not stored; registry versions point to a model configuration plus the recorded data and code commits.
