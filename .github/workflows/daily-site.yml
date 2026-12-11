@@ -28,22 +28,20 @@ jobs:
     env:
       OMP_NUM_THREADS: '2'
       TZ: Asia/Seoul
+      DO_NOT_TRACK: '1'
+      MLFLOW_DISABLE_AGENT_HINT: '1'
     steps:
       - uses: actions/checkout@v4
-      - name: Check out market data branch
+      - name: Check out data branches
         run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          if git fetch --depth=1 origin market-data; then
-            git worktree add market FETCH_HEAD
-            git -C market switch -c market-data
-          else
-            git worktree add --orphan -b market-data market
-          fi
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          .github/scripts/data-branch.sh checkout market-data market
+          .github/scripts/data-branch.sh checkout mlflow-data mlflow
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: pip install -r app/requirements.txt
+      - run: pip install -r app/requirements.txt -r rebuild/requirements-mlflow.txt
       - name: Fetch Garak settlements
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
@@ -56,16 +54,23 @@ jobs:
           python -m app.ingest.kat_sale --out-dir market "${args[@]}"
       - name: Save market data
         if: ${{ always() }}
-        working-directory: market
         run: |
-          git add -A
-          if ! git diff --cached --quiet; then
-            git commit -m "data: Garak settlements fetched $(date +%F)"
-            git push origin market-data
-          fi
+          .github/scripts/data-branch.sh save market "data: Garak settlements fetched $(date +%F)"
       - name: Train and publish
+        id: train
         if: ${{ github.event_name == 'schedule' || inputs.publish }}
-        run: JUSTICK_STATE=state python -m app.backend.batch --source-dir market
+        run: |
+          JUSTICK_STATE=state python -m app.backend.batch --source-dir market \
+            --mlflow-uri "sqlite:///$PWD/mlflow/mlflow.db" \
+            --mlflow-tag "market_data_commit=$(git -C market rev-parse HEAD)" \
+            --mlflow-tag "code_commit=$GITHUB_SHA" \
+            --mlflow-tag "workflow_run=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --mlflow-tag "trigger=$GITHUB_EVENT_NAME" \
+            --mlflow-tag "source=katSale"
+      - name: Save MLflow runs
+        if: ${{ always() && steps.train.outcome != 'skipped' }}
+        run: |
+          .github/scripts/data-branch.sh save mlflow "mlflow: batch $(date +%F) ($GITHUB_RUN_ID)"
       - uses: actions/setup-node@v4
         if: ${{ github.event_name == 'schedule' || inputs.publish }}
         with:

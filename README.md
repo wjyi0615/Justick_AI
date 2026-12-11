@@ -113,6 +113,30 @@ python -m app.backend.batch --source-dir app-state/market
 
 수동 실행(Run workflow)에서는 기간과 `publish` 여부를 지정할 수 있습니다.
 
+## 실행 메타데이터 (MLflow)
+
+매일 실행은 배치 하나를 상위 run으로, 시리즈별 학습을 하위 run으로 `mlflow-data` 브랜치의 `mlflow.db`(SQLite)에 기록합니다. 조회에 필요한 값은 모두 DB 안에 있어 파일 하나로 어디서든 열 수 있습니다.
+
+- 태그: `market_data_commit`(학습에 쓴 `market-data` 커밋), `code_commit`, `workflow_run`, `trigger`, `source`, 라이브러리 버전(`version.*`)
+- 파라미터: 품목·등급, 모델 키와 하이퍼파라미터, 데이터·학습 코드 SHA-256, holdout 기준일
+- 지표: 기간별(`h1`·`h7`·`h28`) 모델과 persistence의 MAE·RMSE·R², 학습·평가 표본 수, 예측값(`forecast_h*`)
+- 배치 run: 게시·건너뛴 시리즈 수와 건너뛴 이유
+
+```bash
+git fetch origin mlflow-data && git worktree add mlflow-data origin/mlflow-data
+pip install -r rebuild/requirements-mlflow.txt
+mlflow ui --backend-store-uri sqlite:///mlflow-data/mlflow.db
+```
+
+```python
+import mlflow
+mlflow.set_tracking_uri("sqlite:///mlflow-data/mlflow.db")
+runs = mlflow.search_runs(experiment_names=["justick-rebuild"], filter_string="tags.trigger = 'schedule'")
+runs[runs["metrics.h7_model_mae"] < runs["metrics.h7_baseline_mae"]][["tags.crop", "tags.grade", "start_time"]]
+```
+
+로컬 배치도 `--mlflow-uri`와 `--mlflow-tag KEY=VALUE`로 같은 기록을 남길 수 있습니다.
+
 ## 2026년 재구현: Reproducible ML Pipeline
 
 기존 노트북 및 서비스 코드는 보존하고, 과거 데이터를 이용해 별도의 재현 가능한 오프라인 학습 파이프라인을 추가했습니다. 기존 LSTM/EWC 배포 모델의 동일한 재구현이 아니라, 데이터 누수 방지와 실험 추적을 검증하기 위한 새로운 기준 구현입니다.

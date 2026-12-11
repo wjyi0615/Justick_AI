@@ -217,11 +217,14 @@ svg{{width:100%;height:auto}} .note{{color:#526175}} code{{overflow-wrap:anywher
     (run_dir / "report.html").write_text(page, encoding="utf-8")
 
 
-def log_mlflow(uri: str, run_dir: Path, metadata: dict):
+def log_mlflow(uri: str, run_dir: Path, metadata: dict, tags: dict | None = None):
+    """Log one series run to the tracking database only; nests under an active batch run."""
     import mlflow
     mlflow.set_tracking_uri(uri)
     mlflow.set_experiment("justick-rebuild")
-    with mlflow.start_run(run_name=metadata["run_id"]):
+    with mlflow.start_run(run_name=metadata["run_id"], nested=mlflow.active_run() is not None):
+        mlflow.set_tags({**(tags or {}), "crop": metadata["crop"], "grade": metadata["grade"],
+                         **{f"version.{lib}": v for lib, v in metadata["versions"].items()}})
         mlflow.log_params({"crop": metadata["crop"], "grade": metadata["grade"],
                            "cutoff": metadata["cutoff"], "dataset_sha256": metadata["dataset_sha256"],
                            "code_commit": metadata["git"]["commit"] or "unknown",
@@ -230,16 +233,20 @@ def log_mlflow(uri: str, run_dir: Path, metadata: dict):
                            "model_key": metadata["model_key"],
                            "model_params": json.dumps(metadata["model_params"], sort_keys=True)})
         for e in metadata["evaluation"]:
+            h = e["horizon_days"]
+            mlflow.log_metrics({f"h{h}_train_samples": e["train_samples"], f"h{h}_test_samples": e["test_samples"]})
             for method in ("baseline", "model"):
                 for key, value in e[method].items():
                     if value is not None:
-                        mlflow.log_metric(f"h{e['horizon_days']}_{method}_{key}", value)
-        mlflow.log_artifacts(str(run_dir))
+                        mlflow.log_metric(f"h{h}_{method}_{key}", value)
+        forecast = pd.read_csv(run_dir / "forecast.csv")
+        mlflow.log_metrics({f"forecast_h{h}": float(v) for h, v in zip(forecast["horizon_days"], forecast["avg_price"])})
 
 
 def run(crop: str, grade: str, source: Path, out: Path, holdout_days: int = 90,
         horizons: tuple[int, ...] = (1, 7, 28), as_of: str | None = None,
-        mlflow_uri: str | None = None, model_key: str = MODEL_KEYS[0]) -> Path:
+        mlflow_uri: str | None = None, model_key: str = MODEL_KEYS[0],
+        mlflow_tags: dict | None = None) -> Path:
     if holdout_days < 1 or not horizons or any(h < 1 for h in horizons) or len(set(horizons)) != len(horizons):
         raise ValueError("Holdout and unique horizons must be positive")
     estimator = model_factory(model_key)
@@ -302,7 +309,7 @@ def run(crop: str, grade: str, source: Path, out: Path, holdout_days: int = 90,
     metadata["artifacts_sha256"] = {p.name: sha256(p) for p in sorted(run_dir.iterdir()) if p.is_file()}
     (run_dir / "metadata.json").write_text(json.dumps(metadata, indent=2, ensure_ascii=False, allow_nan=False), encoding="utf-8")
     if mlflow_uri:
-        log_mlflow(mlflow_uri, run_dir, metadata)
+        log_mlflow(mlflow_uri, run_dir, metadata, mlflow_tags)
     return run_dir
 
 

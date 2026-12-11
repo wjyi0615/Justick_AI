@@ -1,0 +1,132 @@
+{
+  "run_id": "20261211T093349Z-b7473585",
+  "crop": "cabbage",
+  "grade": "SPECIAL",
+  "dataset": "/home/claude/justick_ai/data/Data_250610/cabbage_separated.csv",
+  "dataset_sha256": "7045fb5fb75f3be2a17eefb6a34542bd3d5557109cfe2a2466cfed54e62095e7",
+  "git": {
+    "commit": "5eda9f3432f2f9d5de3914c656a7e1a3558f8cfd",
+    "tracked_files_dirty": true
+  },
+  "training_code_sha256": "22f7e057269b7ed00bea36d51720939e30d0c0ab32f97b180d39411eecf2b737",
+  "source_rows_for_grade": 3180,
+  "first_date": "2015-01-03",
+  "as_of": "2025-06-10",
+  "cutoff": "2025-03-12",
+  "holdout_days": 90,
+  "horizons": [
+    1,
+    7,
+    28
+  ],
+  "features": [
+    "price",
+    "intake",
+    "lag1",
+    "lag7",
+    "mean3",
+    "std7",
+    "sin_year",
+    "cos_year",
+    "weekday"
+  ],
+  "seed": 42,
+  "model": "HistGradientBoostingRegressor",
+  "model_key": "hist-gradient-boosting",
+  "model_params": {
+    "categorical_features": "from_dtype",
+    "early_stopping": "auto",
+    "interaction_cst": null,
+    "l2_regularization": 0.0,
+    "learning_rate": 0.08,
+    "loss": "squared_error",
+    "max_bins": 255,
+    "max_depth": null,
+    "max_features": 1.0,
+    "max_iter": 100,
+    "max_leaf_nodes": 15,
+    "min_samples_leaf": 20,
+    "monotonic_cst": null,
+    "n_iter_no_change": 10,
+    "quantile": null,
+    "random_state": 42,
+    "scoring": "loss",
+    "tol": 1e-07,
+    "validation_fraction": 0.1,
+    "verbose": 0,
+    "warm_start": false
+  },
+  "versions": {
+    "python": "3.13.18",
+    "numpy": "2.2.6",
+    "pandas": "2.2.3",
+    "sklearn": "1.6.1",
+    "joblib": "1.4.2"
+  },
+  "evaluation": [
+    {
+      "horizon_days": 1,
+      "train_samples": 2556,
+      "test_samples": 63,
+      "train_last_target": "2025-03-12",
+      "test_first_origin": "2025-03-13",
+      "baseline": {
+        "mae": 941.6190476190476,
+        "rmse": 1346.0426890091267,
+        "r2": 0.8972867235893986
+      },
+      "model": {
+        "mae": 926.8595731541653,
+        "rmse": 1340.7175465742791,
+        "r2": 0.898097813607098
+      }
+    },
+    {
+      "horizon_days": 7,
+      "train_samples": 3003,
+      "test_samples": 71,
+      "train_last_target": "2025-03-11",
+      "test_first_origin": "2025-03-13",
+      "baseline": {
+        "mae": 1740.1408450704225,
+        "rmse": 2369.6780906952586,
+        "r2": 0.6678720485362708
+      },
+      "model": {
+        "mae": 2178.3575582492354,
+        "rmse": 2648.9815171216364,
+        "r2": 0.5849651394006615
+      }
+    },
+    {
+      "horizon_days": 28,
+      "train_samples": 2989,
+      "test_samples": 53,
+      "train_last_target": "2025-03-11",
+      "test_first_origin": "2025-03-13",
+      "baseline": {
+        "mae": 4374.641509433963,
+        "rmse": 5163.460906049535,
+        "r2": -0.9083472169229749
+      },
+      "model": {
+        "mae": 2505.3028846473317,
+        "rmse": 3221.6633815940863,
+        "r2": 0.257090467301323
+      }
+    }
+  ],
+  "protocol": "fixed model; train target <= cutoff; test origin > cutoff; exact calendar date",
+  "final_model": "refitted on all labeled examples available at as_of; not the holdout model",
+  "artifacts_sha256": {
+    "evaluation_h1.joblib": "4d5b19623b1dcfc640815395baf55ebc7ce87ef8eefbf319f912f5632d1354e1",
+    "evaluation_h28.joblib": "31f94dc58f1e9f9c57b64ccd3aeda277f7cd172ee06a37e9c0c3572ab639962a",
+    "evaluation_h7.joblib": "9564763d5bbaf8c98239b0987b62d7877917ab1c92cedaf876ba249fc5a44995",
+    "forecast.csv": "dabd7fb2cab069747d56701cf9e6afcda25908365a49734671a0ecbef123400e",
+    "forecast_h1.joblib": "a264d86fc04021e8fcd65de2384e4678e0a3727221737226a57003f2ccaadcfc",
+    "forecast_h28.joblib": "828fb6974930455cd56c3718904e29971531f1d3033d43b3d4000b7fb2621e18",
+    "forecast_h7.joblib": "87338627bbfcfd3b3ddc2c2cce87bdb1047e8d2853f96b22e345112a3f71cf3e",
+    "holdout_predictions.csv": "27997969e644f6229a2ea477dc42c7aefb9b2977c7b039bcd7f23170a863a02b",
+    "report.html": "fc147eefc9e9f574b3163e9a6a88fd684047678e12608b31d2d47fed4243868e"
+  }
+}
