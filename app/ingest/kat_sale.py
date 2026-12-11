@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import time
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -39,11 +40,25 @@ ITEMS = {
 Fetch = Callable[[dict], dict]
 
 
-def http_fetch(service_key: str) -> Fetch:
-    client = httpx.Client(timeout=30)
+def http_fetch(service_key: str, transport: httpx.BaseTransport | None = None,
+               attempts: int = 4, backoff: float = 5) -> Fetch:
+    client = httpx.Client(timeout=30, transport=transport)
+
+    def get(params: dict) -> httpx.Response:
+        for attempt in range(attempts):
+            last = attempt == attempts - 1
+            try:
+                response = client.get(API_URL, params={"serviceKey": service_key, "returnType": "json", **params})
+            except httpx.TransportError:
+                if last:
+                    raise
+            else:
+                if response.status_code < 500 or last:
+                    return response
+            time.sleep(backoff * 2 ** attempt)
 
     def fetch(params: dict) -> dict:
-        response = client.get(API_URL, params={"serviceKey": service_key, "returnType": "json", **params})
+        response = get(params)
         response.raise_for_status()
         payload = response.json()["response"]
         if payload["header"]["resultCode"] != "0":
