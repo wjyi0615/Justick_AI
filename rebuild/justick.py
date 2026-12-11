@@ -29,6 +29,10 @@ FEATURES = ["price", "intake", "lag1", "lag7", "mean3", "std7", "sin_year", "cos
 SEED = 42
 
 
+class InsufficientData(ValueError):
+    """Too few observations to train and evaluate a series."""
+
+
 def source_csv(crop: str, data_dir: Path = DATA_DIR) -> Path:
     return data_dir / f"{crop}_separated.csv"
 
@@ -98,7 +102,7 @@ def split_examples(examples: pd.DataFrame, cutoff: pd.Timestamp):
     train = examples[examples["target_date"] <= cutoff]
     test = examples[examples["origin_date"] > cutoff]
     if len(train) < 30 or len(test) < 2:
-        raise ValueError(f"Insufficient samples: train={len(train)}, test={len(test)}")
+        raise InsufficientData(f"Insufficient samples: train={len(train)}, test={len(test)}")
     return train, test
 
 
@@ -248,7 +252,7 @@ def run(crop: str, grade: str, source: Path, out: Path, holdout_days: int = 90,
         raise RuntimeError("Input file changed while reading")
     features = make_features(series)
     if features.empty:
-        raise ValueError("Insufficient history for features")
+        raise InsufficientData("Insufficient history for features")
     latest = series["date"].max()
     cutoff = latest - pd.Timedelta(days=holdout_days)
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
