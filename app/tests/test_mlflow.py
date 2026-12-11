@@ -37,3 +37,24 @@ def test_batch_logs_one_parent_and_a_nested_run_per_series(tmp_path):
         assert child.data.metrics["forecast_h28"] == forecast[28]
         assert child.data.tags["version.sklearn"] == metadata["versions"]["sklearn"]
         assert mlflow.MlflowClient().list_artifacts(child.info.run_id) == []
+
+
+def test_registry_records_a_champion_once_and_keeps_it_on_the_same_data(tmp_path):
+    uri = f"sqlite:///{tmp_path / 'mlflow.db'}"
+    for day in ("1", "2"):
+        batch(DATA_DIR, tmp_path / f"state{day}", ["cabbage"], ["SPECIAL"], mlflow_uri=uri,
+              mlflow_tags={"trigger": f"test{day}"})
+    client = mlflow.MlflowClient(tracking_uri=uri)
+    versions = client.search_model_versions("name='justick-cabbage-special'")
+    champion = client.get_model_version_by_alias("justick-cabbage-special", "champion")
+    assert len(versions) == 1 and champion.version == versions[0].version
+    assert champion.tags["trigger"] == "test1" and champion.tags["reason"] == "first selection"
+
+    from app.backend.api import create_app
+    from fastapi.testclient import TestClient
+    with TestClient(create_app(tmp_path / "state2" / "justick.db")) as api:
+        selection = api.get("/api/forecast/cabbage/SPECIAL").json()["selection"]
+    assert selection["decision"] == champion.tags["model_key"]
+    assert selection["previous_champion"] == champion.tags["model_key"]
+    if champion.tags["model_key"] != "persistence":
+        assert champion.run_id

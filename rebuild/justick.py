@@ -217,12 +217,15 @@ svg{{width:100%;height:auto}} .note{{color:#526175}} code{{overflow-wrap:anywher
     (run_dir / "report.html").write_text(page, encoding="utf-8")
 
 
-def log_mlflow(uri: str, run_dir: Path, metadata: dict, tags: dict | None = None):
-    """Log one series run to the tracking database only; nests under an active batch run."""
+def log_mlflow(uri: str, run_dir: Path, metadata: dict, tags: dict | None = None) -> str:
+    """Log one series run to the tracking database only; nests under an active batch run.
+
+    Returns the MLflow run ID.
+    """
     import mlflow
     mlflow.set_tracking_uri(uri)
     mlflow.set_experiment("justick-rebuild")
-    with mlflow.start_run(run_name=metadata["run_id"], nested=mlflow.active_run() is not None):
+    with mlflow.start_run(run_name=metadata["run_id"], nested=mlflow.active_run() is not None) as tracked:
         mlflow.set_tags({**(tags or {}), "crop": metadata["crop"], "grade": metadata["grade"],
                          **{f"version.{lib}": v for lib, v in metadata["versions"].items()}})
         mlflow.log_params({"crop": metadata["crop"], "grade": metadata["grade"],
@@ -241,6 +244,7 @@ def log_mlflow(uri: str, run_dir: Path, metadata: dict, tags: dict | None = None
                         mlflow.log_metric(f"h{h}_{method}_{key}", value)
         forecast = pd.read_csv(run_dir / "forecast.csv")
         mlflow.log_metrics({f"forecast_h{h}": float(v) for h, v in zip(forecast["horizon_days"], forecast["avg_price"])})
+    return tracked.info.run_id
 
 
 def run(crop: str, grade: str, source: Path, out: Path, holdout_days: int = 90,
@@ -307,9 +311,9 @@ def run(crop: str, grade: str, source: Path, out: Path, holdout_days: int = 90,
     }
     write_report(run_dir, metadata, forecasts, predictions)
     metadata["artifacts_sha256"] = {p.name: sha256(p) for p in sorted(run_dir.iterdir()) if p.is_file()}
-    (run_dir / "metadata.json").write_text(json.dumps(metadata, indent=2, ensure_ascii=False, allow_nan=False), encoding="utf-8")
     if mlflow_uri:
-        log_mlflow(mlflow_uri, run_dir, metadata, mlflow_tags)
+        metadata["mlflow_run_id"] = log_mlflow(mlflow_uri, run_dir, metadata, mlflow_tags)
+    (run_dir / "metadata.json").write_text(json.dumps(metadata, indent=2, ensure_ascii=False, allow_nan=False), encoding="utf-8")
     return run_dir
 
 

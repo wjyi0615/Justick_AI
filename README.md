@@ -137,6 +137,15 @@ runs[runs["metrics.h7_model_mae"] < runs["metrics.h7_baseline_mae"]][["tags.crop
 
 로컬 배치도 `--mlflow-uri`와 `--mlflow-tag KEY=VALUE`로 같은 기록을 남길 수 있습니다.
 
+### 모델 선택과 승격 기준
+
+시리즈마다 후보 모델(매일 실행: HGB, XGBoost)을 같은 holdout으로 평가하고, 기간(1·7·28일)별 `모델 MAE ÷ 직전 가격 MAE`의 평균을 점수로 씁니다(`app/backend/promotion.py`).
+
+- 점수가 1 이상인 후보는 게시하지 않습니다. 모두 1 이상이면 마지막 관측 가격을 예측값으로 게시하고 화면에 그렇게 표시합니다.
+- 현재 champion이 여전히 1 미만이면, 다른 후보가 2% 넘게 좋을 때만 교체합니다.
+- champion이 바뀔 때마다 MLflow 모델 레지스트리(`justick-{품목}-{등급}`)에 버전을 만들고 `champion` 별칭을 옮깁니다. 버전 태그에 선택 이유, 이전 champion, 후보 점수, 학습 데이터 커밋이 남습니다. 모델 파일은 저장하지 않으며, 버전은 해당 MLflow run과 연결됩니다.
+- 로컬 배치는 `--model`을 반복해 후보를 지정합니다. 지정하지 않으면 HGB 하나만 평가합니다.
+
 ## 2026년 재구현: Reproducible ML Pipeline
 
 기존 노트북 및 서비스 코드는 보존하고, 과거 데이터를 이용해 별도의 재현 가능한 오프라인 학습 파이프라인을 추가했습니다. 기존 LSTM/EWC 배포 모델의 동일한 재구현이 아니라, 데이터 누수 방지와 실험 추적을 검증하기 위한 새로운 기준 구현입니다.
