@@ -48,7 +48,7 @@ export default function PriceGraph({ rows, forecast, metric, period }) {
         <Tooltip labelFormatter={date => label(date, period)} formatter={(value, name) => [number(value), name]} />
         <Legend />
         <Line type="monotone" dataKey="observed" stroke="#4287f5" strokeWidth={2} dot={{ r: 4, fill: "#4287f5" }} activeDot={{ r: 6 }} name={observedName} connectNulls={false} isAnimationActive={false} />
-        {showPrediction && <Line type="linear" dataKey="predicted" stroke="orange" strokeWidth={2} dot={{ r: 4, fill: "orange" }} activeDot={{ r: 6 }} name={period === 'daily' ? '예측가 (1·7·28일 후)' : `예측가 (해당 ${period === 'weekly' ? '주' : '월'} 평균)`} connectNulls={false} isAnimationActive={false} />}
+        {showPrediction && <Line type="linear" dataKey="predicted" stroke="orange" strokeWidth={2} dot={{ r: 4, fill: "orange" }} activeDot={{ r: 6 }} name={period === 'daily' ? '예측가 (1·7·28일)' : `예측가 (해당 ${period === 'weekly' ? '주' : '월'} 평균)`} connectNulls={false} isAnimationActive={false} />}
       </LineChart>
     </ResponsiveContainer>
   </div>;
