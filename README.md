@@ -103,7 +103,7 @@ python -m app.backend.batch --source-dir app-state/market
 
 ## 매일 자동 갱신 (GitHub Actions + Pages)
 
-`.github/workflows/daily-site.yml`이 매일 06:31(KST)에 실행됩니다. 품목마다 저장된 마지막 날짜의 1주일 전부터 어제까지 정산 데이터를 받아 `market-data` 브랜치에 쌓고(데이터가 없으면 2018-01-01부터), 12개 품목·등급을 학습한 뒤, 프론트를 정적 사이트로 빌드해 GitHub Pages에 배포합니다. 사이트는 FastAPI 응답을 그대로 JSON 파일로 내보낸 것을 읽습니다(`app/backend/export_static.py`). 서버는 필요 없습니다.
+`.github/workflows/daily-site.yml`이 매일 06:31과 12:31(KST)에 실행됩니다. GitHub가 예약 실행을 건너뛰는 경우에 대비한 것이며, 이미 받은 날짜는 건너뛰므로 두 번째 실행은 대개 바로 끝납니다. 품목마다 저장된 마지막 날짜의 1주일 전부터 어제까지 정산 데이터를 받아 `market-data` 브랜치에 쌓고(데이터가 없으면 2018-01-01부터), 12개 품목·등급을 학습한 뒤, 프론트를 정적 사이트로 빌드해 GitHub Pages에 배포합니다. 사이트는 FastAPI 응답을 그대로 JSON 파일로 내보낸 것을 읽습니다(`app/backend/export_static.py`). 서버는 필요 없습니다.
 
 일일 호출 한도에 걸리면 그때까지 받은 데이터만 저장하고 학습·배포는 건너뜁니다. 다음 실행이 이어서 받으므로, 처음 백필도 며칠에 걸쳐 저절로 끝나고 빈 기간이 있는 데이터로는 배포하지 않습니다. 실패하면 이전 사이트가 그대로 남습니다.
 

@@ -2,6 +2,7 @@ name: Daily data and site
 on:
   schedule:
     - cron: '31 21 * * *'  # 06:31 KST
+    - cron: '31 3 * * *'   # 12:31 KST, in case GitHub drops the morning run
   workflow_dispatch:
     inputs:
       start:
