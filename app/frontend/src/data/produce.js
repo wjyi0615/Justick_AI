@@ -1,3 +1,5 @@
+import { hasGrade } from './source';
+
 export const produce = [
   { name: '고구마', key: 'sweetPotato', apiKey: 'sweetpotato', unit: '10kg' },
   { name: '양파', key: 'onion', apiKey: 'onion', unit: '1kg' },
@@ -10,7 +12,7 @@ export const produce = [
 export const extraProduce = ['당근', '호박', '파', '브로콜리'];
 export const grades = { high: '상', special: '특' };
 export const periods = { daily: '일', weekly: '주', monthly: '월' };
-export const detailPath = (item, grade = 'high') => `/detail/${item.key}/${grade}`;
+export const detailPath = (item, grade = 'high') => `/detail/${item.key}/${hasGrade(item, grade) ? grade : 'special'}`;
 
 export function searchProduce(query) {
   const term = query.trim().replace(/\s+/g, '').toLowerCase();

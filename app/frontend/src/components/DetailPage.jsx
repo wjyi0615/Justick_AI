@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link, Navigate, useNavigate } from 'react-router-dom';
 import { Card } from 'react-bootstrap';
 import { produce, grades, periods, detailPath } from '../data/produce';
 import { useRequest, change, isPreviousDay, money, number } from '../lib/api';
@@ -7,7 +7,7 @@ import { PageWrapper, HeaderTitle, PeriodButtons, PeriodButton, GraphSection } f
 import PriceGraph from './PriceGraph';
 import ExperimentPanel from './ExperimentPanel';
 import RequestState from './RequestState';
-import { source } from '../data/source';
+import { hasGrade, source } from '../data/source';
 
 function Detail({ item, grade }) {
   const navigate = useNavigate();
@@ -26,7 +26,7 @@ function Detail({ item, grade }) {
   ];
   return <PageWrapper>
     <HeaderTitle as="h1"><span className="highlight">{item.name}({grades[grade]}) 거래 가격</span>{' '}<span className="normal">바로 보기</span></HeaderTitle>
-    <div className="detail-grade"><label>등급 <select aria-label="등급" value={grade} onChange={e => navigate(detailPath(item, e.target.value))}>{Object.entries(grades).map(([key, label]) => <option key={key} value={key}>{label} 등급</option>)}</select></label></div>
+    <div className="detail-grade"><label>등급 <select aria-label="등급" value={grade} onChange={e => navigate(detailPath(item, e.target.value))}>{Object.entries(grades).filter(([key]) => hasGrade(item, key)).map(([key, label]) => <option key={key} value={key}>{label} 등급</option>)}</select></label></div>
     <div className="detail-cards">
       {cards.map(card => <Card as="button" type="button" key={card.key} className={`detail-card ${metric === card.key ? 'selected' : ''}`} aria-pressed={metric === card.key} onClick={() => { setMetric(card.key); setPeriod('daily'); }}>
         <Card.Body>
@@ -60,5 +60,6 @@ export default function DetailPage() {
   const { key, grade } = useParams();
   const item = produce.find(item => item.key === key || item.apiKey === key);
   if (!item || !Object.hasOwn(grades, grade)) return <main className="not-found"><h1>품목을 찾을 수 없습니다.</h1><Link to="/">홈으로 돌아가기</Link></main>;
+  if (!hasGrade(item, grade)) return <Navigate to={detailPath(item, grade)} replace />;
   return <Detail key={`${item.key}/${grade}`} item={item} grade={grade} />;
 }
