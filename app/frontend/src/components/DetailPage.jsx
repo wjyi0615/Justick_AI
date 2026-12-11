@@ -47,7 +47,7 @@ function Detail({ item, grade }) {
       {metric === 'retail' ? <div className="empty-chart" role="status">소매가격 데이터는 아직 연결되지 않았습니다.</div> : <>
         <RequestState request={series} empty={series.data?.length === 0} />
         {series.data?.length > 0 && <PriceGraph rows={series.data} forecast={forecast.data} metric={metric} period={period} />}
-        <p className="chart-note">{metric === 'price' ? '주·월별 가격은 관측일 평균입니다. 예측가는 일별 화면에서 1·7·28일 후 값만 표시합니다.' : `주·월별 반입량은 관측값의 합계입니다. 단위: ${source.intakeUnit}.`}</p>
+        <p className="chart-note">{metric === 'price' ? '주·월별 가격은 관측일 평균입니다. 예측가는 1·7·28일 후 값이며, 주·월 화면에서는 예측일이 속한 주·월에 표시하고 같은 주·월의 예측은 평균합니다.' : `주·월별 반입량은 관측값의 합계입니다. 단위: ${source.intakeUnit}.`}</p>
         {metric === 'price' && forecast.error && <RequestState request={forecast} />}
       </>}
     </GraphSection>
