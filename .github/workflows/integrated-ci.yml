@@ -10,12 +10,13 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       OMP_NUM_THREADS: '2'
+      DO_NOT_TRACK: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: pip install -r app/requirements.txt
+      - run: pip install -r app/requirements.txt -r rebuild/requirements-mlflow.txt
       - run: python -m pytest rebuild/tests app/tests -q
       - name: All crops and grades historical replay
         run: python -m app.backend.batch
