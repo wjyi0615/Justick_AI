@@ -58,3 +58,16 @@ def test_static_export_mirrors_api_responses(tmp_path):
         for url in ("/api/series/cabbage/HIGH?period=daily&limit=2", "/api/forecast/cabbage/HIGH"):
             assert json.loads((out / static_path(url)).read_text(encoding="utf-8")) == client.get(url).json()
     assert not (out / static_path("/api/forecast/onion/HIGH")).exists()
+
+
+def test_batch_skips_a_series_too_sparse_to_evaluate(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    data = pd.read_csv(DATA_DIR / "cabbage_separated.csv")
+    high = data["rate"].str.upper() == "HIGH"
+    pd.concat([data[~high], data[high].head(20)]).to_csv(source / "cabbage_separated.csv", index=False)
+    skipped = batch(source, tmp_path / "state", ["cabbage"], ["HIGH", "SPECIAL"])
+    assert [line.split(":")[0] for line in skipped] == ["cabbage/HIGH"]
+    with TestClient(create_app(tmp_path / "state" / "justick.db")) as client:
+        assert client.get("/api/forecast/cabbage/SPECIAL").status_code == 200
+        assert client.get("/api/forecast/cabbage/HIGH").status_code == 404
