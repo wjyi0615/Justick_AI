@@ -29,6 +29,7 @@ jobs:
       OMP_NUM_THREADS: '2'
       TZ: Asia/Seoul
       DO_NOT_TRACK: '1'
+      MLFLOW_DISABLE_TELEMETRY: 'true'
       MLFLOW_DISABLE_AGENT_HINT: '1'
     steps:
       - uses: actions/checkout@v4
@@ -41,7 +42,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: pip install -r app/requirements.txt -r rebuild/requirements-mlflow.txt
+      - run: pip install -r app/requirements.txt -r rebuild/requirements-mlflow.txt -r rebuild/requirements-xgboost.txt
       - name: Fetch Garak settlements
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
@@ -61,6 +62,7 @@ jobs:
         if: ${{ github.event_name == 'schedule' || inputs.publish }}
         run: |
           JUSTICK_STATE=state python -m app.backend.batch --source-dir market \
+            --model hist-gradient-boosting --model xgboost \
             --mlflow-uri "sqlite:///$PWD/mlflow/mlflow.db" \
             --mlflow-tag "market_data_commit=$(git -C market rev-parse HEAD)" \
             --mlflow-tag "code_commit=$GITHUB_SHA" \

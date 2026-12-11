@@ -43,7 +43,13 @@ def test_real_data_batch(tmp_path):
         assert len(r.json()["evaluation"]) == 3
         assert len(r.json()["training_code_sha256"]) == 64
         assert r.json()["versions"]["python"]
-        assert r.json()["model_params"]["random_state"] == 42
+        # On this snapshot HGB's mean MAE ratio to persistence is 1.04, so persistence is published.
+        selection = r.json()["selection"]
+        assert selection["decision"] == "persistence" and selection["candidates"]["hist-gradient-boosting"] > 1
+        assert r.json()["model"] == "Persistence"
+        assert all(e["model"] == e["baseline"] for e in r.json()["evaluation"])
+        history = client.get("/api/series/cabbage/HIGH?period=daily&limit=1").json()
+        assert {f["price"] for f in r.json()["forecasts"]} == {history[-1]["price"]}
         assert len(client.get("/api/series/cabbage/HIGH").json()) == 90
 
 

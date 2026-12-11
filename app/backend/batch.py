@@ -2,19 +2,23 @@
 import argparse
 import contextlib
 import json
+import math
 import os
 from pathlib import Path
 
 import pandas as pd
 
-from rebuild.justick import CROPS, DATA_DIR, GRADES, InsufficientData, load_series, run, sha256, source_csv
+from rebuild.justick import CROPS, DATA_DIR, GRADES, MODEL_KEYS, InsufficientData, load_series, run, sha256, source_csv
+from app.backend.promotion import (PERSISTENCE, choose, current_champion, persistence_bundle, record_champion,
+                                   registered_name, relative_mae)
 from app.backend.store import publish
 
 @contextlib.contextmanager
 def batch_run(mlflow_uri, tags):
-    """Parent MLflow run for one batch; yields a callback that records its outcome."""
+    """Parent MLflow run for one batch. Yields a registry client (None without MLflow)
+    and a callback that records the batch outcome."""
     if not mlflow_uri:
-        yield lambda published, skipped: None
+        yield None, lambda published, skipped: None
         return
     import mlflow
     mlflow.set_tracking_uri(mlflow_uri)
@@ -26,36 +30,65 @@ def batch_run(mlflow_uri, tags):
             mlflow.log_metrics({"published_series": published, "skipped_series": len(skipped)})
             mlflow.set_tag("skipped", "; ".join(skipped) or "none")
 
-        yield record
+        yield mlflow.MlflowClient(), record
 
 
-def batch(source_dir, state_dir, crops=CROPS, grades=GRADES, as_of=None, mlflow_uri=None, mlflow_tags=None):
+def select(series, metas, champion):
+    """Metadata and forecast to publish for one series, with the selection recorded in metadata."""
+    scores = {key: relative_mae(meta) for key, meta in metas.items()}
+    decision, reason = choose(scores, champion)
+    if decision == PERSISTENCE:
+        meta, forecast = persistence_bundle(series, metas[min(scores, key=scores.get)])
+    else:
+        meta = metas[decision]
+        forecast = pd.read_csv(Path(meta["run_dir"]) / "forecast.csv")
+    meta = {**meta, "selection": {
+        "candidates": {key: round(score, 4) if math.isfinite(score) else None for key, score in scores.items()},
+        "decision": decision, "reason": reason, "previous_champion": champion}}
+    return meta, forecast
+
+
+def batch(source_dir, state_dir, crops=CROPS, grades=GRADES, as_of=None, mlflow_uri=None, mlflow_tags=None,
+          model_keys=MODEL_KEYS[:1]):
     tags = mlflow_tags or {}
-    with batch_run(mlflow_uri, tags) as record:
-        bundles, skipped = [], []
+    with batch_run(mlflow_uri, tags) as (client, record):
+        bundles, skipped, changes = [], [], []
         for crop in crops:
             source = source_csv(crop, source_dir)
             for grade in grades:
+                metas = {}
                 try:
-                    run_dir = run(crop, grade, source, state_dir / "runs", as_of=as_of,
-                                  mlflow_uri=mlflow_uri, mlflow_tags=tags)
+                    for key in model_keys:
+                        run_dir = run(crop, grade, source, state_dir / "runs", as_of=as_of,
+                                      mlflow_uri=mlflow_uri, mlflow_tags=tags, model_key=key)
+                        metas[key] = {**json.loads((run_dir / "metadata.json").read_text()), "run_dir": str(run_dir)}
                 except InsufficientData as exc:
                     skipped.append(f"{crop}/{grade}: {exc}")
                     continue
-                meta = json.loads((run_dir / "metadata.json").read_text())
                 series = load_series(source, grade, as_of)
-                if sha256(source) != meta["dataset_sha256"]:
+                if any(sha256(source) != meta["dataset_sha256"] for meta in metas.values()):
                     raise RuntimeError("Source changed before publication")
-                forecast = pd.read_csv(run_dir / "forecast.csv")
+                name = registered_name(crop, grade)
+                champion = current_champion(client, name) if client else None
+                meta, forecast = select(series, metas, champion)
                 bundles.append((series, meta, forecast))
+                if meta["selection"]["decision"] != champion:
+                    changes.append((name, meta))
         if not bundles:
             raise InsufficientData("No series had enough data: " + "; ".join(skipped))
         publish(state_dir / "justick.db", bundles)
         record(len(bundles), skipped)
+        for name, meta in changes if client else ():
+            selection = meta["selection"]
+            record_champion(client, name, selection["decision"], meta.get("mlflow_run_id"), {
+                **tags, "as_of": meta["as_of"], "reason": selection["reason"],
+                "previous_champion": selection["previous_champion"] or "none",
+                "candidates": json.dumps(selection["candidates"], sort_keys=True)})
     print(f"Published {len(bundles)} crop/grade series")
     for line in skipped:
         print(f"Skipped {line}")
     return skipped
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -64,6 +97,8 @@ def main():
     parser.add_argument("--crop", choices=CROPS, action="append")
     parser.add_argument("--grade", choices=GRADES, action="append")
     parser.add_argument("--as-of", help="Historical snapshot date YYYY-MM-DD")
+    parser.add_argument("--model", choices=MODEL_KEYS, action="append",
+                        help="Candidate model; repeat to compare. Default: the first registered model")
     parser.add_argument("--mlflow-uri", default=os.getenv("JUSTICK_MLFLOW_URI"),
                         help="MLflow tracking URI; needs rebuild/requirements-mlflow.txt")
     parser.add_argument("--mlflow-tag", action="append", default=[], metavar="KEY=VALUE",
@@ -71,7 +106,7 @@ def main():
     args = parser.parse_args()
     tags = dict(tag.split("=", 1) for tag in args.mlflow_tag)
     batch(args.source_dir, args.state_dir, args.crop or CROPS, args.grade or GRADES, args.as_of,
-          args.mlflow_uri, tags)
+          args.mlflow_uri, tags, tuple(args.model or MODEL_KEYS[:1]))
 
 if __name__ == "__main__":
     main()
