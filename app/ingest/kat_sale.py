@@ -83,11 +83,15 @@ def fetch_day(fetch: Fetch, crop: str, day: date, page_size: int = 1000) -> list
 
 
 def daily_prices(rows: list[dict], crop: str, day: date) -> list[dict]:
-    """Volume-weighted price per the crop's display unit and traded tonnes, per grade."""
+    """Volume-weighted price per the crop's display unit and traded tonnes, per grade.
+
+    Settlement corrections (nonpositive quantity or amount) are left out.
+    """
     unit_kg = ITEMS[crop].unit_kg
     out = []
     for grade_name, rate in GRADES.items():
-        trades = [r for r in rows if r["grd_nm"] == grade_name and r["unit_nm"] == "kg"]
+        trades = [r for r in rows if r["grd_nm"] == grade_name and r["unit_nm"] == "kg"
+                  and float(r["unit_tot_qty"]) > 0 and float(r["totprc"]) > 0]
         kg = sum(float(r["unit_tot_qty"]) for r in trades)
         if kg <= 0:
             continue
