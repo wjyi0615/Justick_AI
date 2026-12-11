@@ -92,3 +92,10 @@ def test_http_fetch_retries_a_read_timeout():
     fetch = http_fetch("key", transport=httpx.MockTransport(handler), backoff=0)
     assert fetch({"pageNo": 1})["totalCount"] == 18
     assert len(attempts) == 2
+
+
+def test_correction_trades_do_not_produce_nonpositive_prices():
+    correction = {**FIXTURE["items"]["item"][-1], "unit_tot_qty": "4880.000", "totprc": "-60000000.000"}
+    rows = daily_prices([correction, *FIXTURE["items"]["item"]], "radish", DAY)
+    assert {r["rate"]: r["avg_price"] for r in rows}["HIGH"] == round(29_574_200 / 80_280 * 20)
+    assert daily_prices([correction], "radish", DAY) == []
