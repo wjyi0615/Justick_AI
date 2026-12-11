@@ -75,3 +75,20 @@ def test_ingest_without_start_resumes_a_week_before_the_latest_stored_day(tmp_pa
     assert ingest(fetch, tmp_path, None, date(2025, 6, 12), crops=("radish",)) == 9
     assert requested[0] == "2025-06-03" and requested[-1] == "2025-06-12"
     assert "2025-06-10" not in requested
+
+
+def test_http_fetch_retries_a_read_timeout():
+    import httpx
+    from app.ingest.kat_sale import http_fetch
+
+    attempts = []
+
+    def handler(request):
+        attempts.append(request)
+        if len(attempts) == 1:
+            raise httpx.ReadTimeout("slow", request=request)
+        return httpx.Response(200, json={"response": {"header": {"resultCode": "0"}, "body": FIXTURE}})
+
+    fetch = http_fetch("key", transport=httpx.MockTransport(handler), backoff=0)
+    assert fetch({"pageNo": 1})["totalCount"] == 18
+    assert len(attempts) == 2
