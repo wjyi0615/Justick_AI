@@ -1,4 +1,4 @@
-# Development status — 2026-12-11
+# Development status — 2026-12-12
 
 ## Verified baseline
 
@@ -40,21 +40,22 @@ All merged by squash, pinned to the PR head, after the 6 checks (test, compare, 
 | [#18](https://github.com/wjyi0615/Justick_AI/pull/18) | `46af763` | MLflow tracking (SQLite on `mlflow-data`) |
 | [#19](https://github.com/wjyi0615/Justick_AI/pull/19) | `bbafc2a` | Promotion gate and registry `champion` alias |
 
-Latest verified deploy: [run 48767446168](https://github.com/wjyi0615/Justick_AI/actions/runs/48767446168) at `bbafc2a`, site https://wjyi0615.github.io/Justick_AI/
+Latest verified deploy: [run 48812490184](https://github.com/wjyi0615/Justick_AI/actions/runs/48812490184) at `fe6f2ee` (2022–2024 backfill), site https://wjyi0615.github.io/Justick_AI/
 
 - 11 of 12 series published; onion/HIGH skipped (2 trading days in the latest 90 days).
-- h7: 6 of 11 series have lower model MAE than persistence.
-- Champions: XGBoost 5 (potato H/S, radish H/S, sweet potato H), HGB 2 (cabbage S, onion S), persistence 4 (cabbage H, sweet potato S, tomato H/S).
+- h7: in 8 of 11 series at least one candidate has lower MAE than persistence (6 of 11 before the backfill).
+- Champions: XGBoost 6 (cabbage H, potato H/S, radish H/S, sweet potato H), HGB 2 (cabbage S, onion S), persistence 3 (sweet potato S, tomato H/S). The backfill promoted only cabbage H (score 1.050 → 0.947); other changes stayed within the 2% margin or above 1.
+- Training samples (h1) grew from about 1,410 to 2,170 for most series. Scores improved for potato S (0.946 → 0.844) and onion S (0.986 → 0.821), and worsened for radish S (0.867 → 0.946) and both tomato grades.
 - Batch with two candidates: about 27 s locally. `mlflow.db` 1.2–1.4 MB; a simulated 30 days of runs grew `.git` by about 1.8 MB.
 - Local tests: 26 passed.
 
 ## Data state
 
-`market-data` holds 2018-01-03 to 2021-12-31 and 2025-01-03 to 2026-12-10. 2022–2024 is not yet fetched (a scheduled backfill run covers it). katSale values differ from the 2025 NongNet snapshot in `data/Data_250610`, so the two sources are not mixed.
+`market-data` holds 2018-01-03 to 2026-12-10 without gaps. 2022–2024 adds 909–916 rows per series, except radish HIGH (671) and onion HIGH (327). Onion HIGH is still skipped: its latest 90 days have no test samples. katSale values differ from the 2025 NongNet snapshot in `data/Data_250610`, so the two sources are not mixed.
 
 ## Next steps
 
-- Fill 2022–2024 and compare scores before and after.
+- Scheduled runs are unreliable: 12/11 had one run at 20:02 KST (no 06:31 run), and no scheduled run had started on 12/12 by 19:30 KST. Consider an external trigger.
 - A PyTorch sequence model as a third candidate through the same gate.
 - Alerts on failed runs and stale data; run and promotion history on the site.
 - Start each new branch from updated main; merge only after all CI checks pass.

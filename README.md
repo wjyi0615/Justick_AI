@@ -27,12 +27,13 @@ flowchart LR
 | 메타데이터 | 배치를 상위 run, 시리즈를 하위 run으로 MLflow에 기록. 데이터·코드 커밋, 실행 주소, 지표, 예측값, 라이브러리 버전. champion이 바뀔 때마다 레지스트리 버전 생성 |
 | 배포 | [`.github/workflows/daily-site.yml`](.github/workflows/daily-site.yml): 수집 → 학습 → 정적 빌드 → Pages. 어느 단계든 실패하면 배포하지 않아 이전 사이트 유지 |
 
-## 수치 (2026-12-11 [실행 48767446168](https://github.com/wjyi0615/Justick_AI/actions/runs/48767446168) 기준)
+## 수치 (2026-12-12 [실행 48812490184](https://github.com/wjyi0615/Justick_AI/actions/runs/48812490184) 기준)
 
 | 항목 | 값 |
 | --- | --- |
 | 시리즈 | 6개 품목 × 2개 등급 = 12개 중 11개 게시 (양파 상은 최근 90일 거래일이 2일뿐이라 평가 불가) |
-| 게시된 예측의 출처 | XGBoost 5 · HGB 2 · 직전 가격 4 (두 모델 모두 직전 가격보다 부정확해 게이트가 ML 예측을 막음) |
+| 게시된 예측의 출처 | XGBoost 6 · HGB 2 · 직전 가격 3 (두 모델 모두 직전 가격보다 부정확해 게이트가 ML 예측을 막음) |
+| 데이터 확장 효과 | 2022–2024 백필 후 학습 표본 약 1,410 → 2,170개(1일 예측 기준). 7일 예측이 직전 가격보다 나은 시리즈 6 → 8개, 배추 상은 직전 가격에서 XGBoost로 승격. 무 특·토마토는 오히려 점수가 나빠짐 |
 | 수집 | API 조회 가능 기간 2018-01부터, 품목·일자당 1회 이상 호출 |
 | 배치 시간 | 두 후보 모델 × 11개 시리즈 학습·평가 약 27초 (로컬 측정) |
 | 비용 | 0원 (공공 API 무료, GitHub Actions·Pages) |
@@ -47,7 +48,7 @@ flowchart LR
 | 정산 정정 거래 때문에 평균가가 음수 | 감자 상 2021-04-03, 무 상 2018-02-24 | 금액·물량 0 이하 거래 제외, 해당 일자 재수집 ([#13](https://github.com/wjyi0615/Justick_AI/pull/13)) |
 | 희소한 등급 하나 때문에 전체 게시 실패 | 양파 상 최근 90일 거래 2일 | 평가 불가 시리즈만 건너뛰고 나머지 게시 ([#14](https://github.com/wjyi0615/Justick_AI/pull/14), [#17](https://github.com/wjyi0615/Justick_AI/pull/17)) |
 | GitHub 예약 실행 누락 | 2026-12-11 06:31 실행 기록 없음 | 하루 두 번 실행, 이미 받은 날짜는 건너뜀 ([#15](https://github.com/wjyi0615/Justick_AI/pull/15)) |
-| 매일 새로 학습한 모델을 무조건 게시 | 7일 예측이 직전 가격보다 나은 시리즈 11개 중 6개 | 승격 게이트와 MLflow 레지스트리 ([#18](https://github.com/wjyi0615/Justick_AI/pull/18), [#19](https://github.com/wjyi0615/Justick_AI/pull/19)) |
+| 매일 새로 학습한 모델을 무조건 게시 | 도입 당시 7일 예측이 직전 가격보다 나은 시리즈 11개 중 6개 | 승격 게이트와 MLflow 레지스트리 ([#18](https://github.com/wjyi0615/Justick_AI/pull/18), [#19](https://github.com/wjyi0615/Justick_AI/pull/19)) |
 
 ## 실행
 
