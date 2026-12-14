@@ -86,6 +86,11 @@ def verify_browser(browser):
     expect(page.get_by_role("heading", name="양파(특) 거래 가격 바로 보기")).to_be_visible()
     expect(page.get_by_role("img", name="과거 도매 가격 추이")).to_be_visible()
     expect(page.get_by_text("예측가 (1·7·28일)", exact=True)).to_be_visible()
+    table = page.get_by_role("region", name="일자별 가격")
+    expect(table.get_by_text("1일 후 예측", exact=True)).to_be_visible()
+    assert table.locator("tbody tr:not(.forecast-row)").count() == 10
+    table.get_by_role("button", name="더 보기", exact=False).click()
+    assert table.locator("tbody tr:not(.forecast-row)").count() > 10
     page.screenshot(path=str(OUT / "detail-desktop.png"), full_page=True)
     page.get_by_label("등급", exact=True).select_option("high")
     expect(page.get_by_role("heading", name="양파(상) 거래 가격 바로 보기")).to_be_visible()

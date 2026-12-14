@@ -2,7 +2,7 @@ import React from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { number } from '../lib/api';
 
-function label(value, period) {
+export function label(value, period) {
   if (period === 'monthly') return `${value.slice(0, 4)}년 ${Number(value.slice(5))}월`;
   if (period === 'weekly') return `${value.slice(0, 4)}년 ${Number(value.slice(5))}주`;
   return `${Number(value.slice(5, 7))}월 ${Number(value.slice(8))}일`;
