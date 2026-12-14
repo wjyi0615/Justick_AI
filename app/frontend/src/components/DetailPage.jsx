@@ -5,6 +5,7 @@ import { produce, grades, periods, detailPath } from '../data/produce';
 import { useRequest, change, isPreviousDay, money, number } from '../lib/api';
 import { PageWrapper, HeaderTitle, PeriodButtons, PeriodButton, GraphSection } from './DetailPageStyle';
 import PriceGraph from './PriceGraph';
+import PriceTable from './PriceTable';
 import ExperimentPanel from './ExperimentPanel';
 import RequestState from './RequestState';
 import { hasGrade, source } from '../data/source';
@@ -49,6 +50,7 @@ function Detail({ item, grade }) {
         {series.data?.length > 0 && <PriceGraph rows={series.data} forecast={forecast.data} metric={metric} period={period} />}
         <p className="chart-note">{metric === 'price' ? '주·월별 가격은 관측일 평균입니다. 예측가는 1·7·28일 후 값이며, 주·월 화면에서는 예측일이 속한 주·월에 표시하고 같은 주·월의 예측은 평균합니다.' : `주·월별 반입량은 관측값의 합계입니다. 단위: ${source.intakeUnit}.`}</p>
         {metric === 'price' && forecast.error && <RequestState request={forecast} />}
+        {series.data?.length > 0 && <PriceTable rows={series.data} forecast={forecast.data} period={period} />}
       </>}
     </GraphSection>
     <p className="historical-note">{source.note(latest?.label || '관측일 확인 중')}</p>
