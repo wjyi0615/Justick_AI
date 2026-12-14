@@ -12,7 +12,7 @@ export const MainPageWrapper = styled.div`
 export const IntroSection = styled.div`
   margin-top: 16px;
   margin-bottom: 24px;
-  @media (max-width: 600px) { margin-top: 44px; margin-bottom: 12px; }
+  @media (max-width: 600px) { margin-top: 8px; margin-bottom: 12px; }
   display: flex;
   flex-direction: column;
   align-items: center;

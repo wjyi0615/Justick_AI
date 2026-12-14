@@ -2,7 +2,7 @@ import styled from 'styled-components';
 
 // 페이지 전체를 감싸는 컨테이너 (여백 포함)
 export const PageWrapper = styled.div`
-  padding: 80px 20px 20px;
+  padding: 24px 20px 20px;
 `;
 
 // '일 / 월 / 연' 버튼들을 감싸는 컨테이너
