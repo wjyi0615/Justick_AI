@@ -55,19 +55,29 @@ def test_normalize_grade_as_of_and_reject_duplicate(tmp_path):
 
 def test_end_to_end(tmp_path):
     path = csv_for(tmp_path, sample())
-    result = run("cabbage", "SPECIAL", path, tmp_path / "runs", 45, (1, 7, 28))
+    result = run("cabbage", "SPECIAL", path, tmp_path / "runs", 45)
     meta = json.loads((result / "metadata.json").read_text())
     assert meta["dataset_sha256"] == sha256(path)
     assert meta["training_code_sha256"] == sha256(Path(__file__).resolve().parents[1] / "justick.py")
     assert meta["versions"]["python"]
-    assert len(meta["evaluation"]) == 3
+    assert [e["horizon_days"] for e in meta["evaluation"]] == [1, 2, 3, 4, 5, 6, 7, 14, 28]
+    assert {e["block"] for e in meta["evaluation"]} == {"1-7", "14", "28"}
     for e in meta["evaluation"]:
         assert e["train_last_target"] <= meta["cutoff"] < e["test_first_origin"]
         assert e["model"]["mae"] >= 0
     forecast = pd.read_csv(result / "forecast.csv")
-    assert forecast.horizon_days.tolist() == [1, 7, 28]
-    assert forecast.rate.tolist() == ["SPECIAL"] * 3
+    # Sundays have no auction, so a horizon landing on one has no forecast.
+    latest = pd.Timestamp(meta["as_of"])
+    expected = [h for h in (1, 2, 3, 4, 5, 6, 7, 14, 28) if (latest + pd.Timedelta(days=h)).dayofweek != 6]
+    assert forecast.horizon_days.tolist() == expected
+    assert (forecast.rate == "SPECIAL").all()
     assert (forecast.avg_price >= 0).all()
     assert (result / "report.html").exists()
     for filename, digest in meta["artifacts_sha256"].items():
         assert sha256(result / filename) == digest
+
+
+def test_blocks_parse_and_label():
+    from rebuild.justick import block_label, parse_blocks
+    assert parse_blocks("1-7,14,28") == ((1, 2, 3, 4, 5, 6, 7), (14,), (28,))
+    assert [block_label(b) for b in parse_blocks("1-7,14,28")] == ["1-7", "14", "28"]

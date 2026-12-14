@@ -32,14 +32,17 @@ def verify_api(request):
         assert result["as_of"] == "2025-06-10"
         assert len(result["dataset_sha256"]) == len(result["training_code_sha256"]) == 64
         assert result["versions"]["python"]
-        assert [p["horizon"] for p in result["forecasts"]] == [1, 7, 28]
+        # 1–7, 14 and 28 days ahead; a horizon landing on a Sunday (no auction) has no forecast.
+        as_of = date.fromisoformat(result["as_of"])
+        expected = [h for h in (1, 2, 3, 4, 5, 6, 7, 14, 28) if (as_of + timedelta(days=h)).weekday() != 6]
+        assert [p["horizon"] for p in result["forecasts"]] == expected
         for p in result["forecasts"]:
             assert date.fromisoformat(p["date"]) == date.fromisoformat(result["as_of"]) + timedelta(days=p["horizon"])
             assert math.isfinite(p["price"]) and p["price"] >= 0
         for period in ("daily", "weekly", "monthly"):
             history = get("/api/series/" + key + "?period=" + period + "&limit=12")
             assert history and history == sorted(history, key=lambda r: r["label"])
-        assert [e["horizon_days"] for e in result["evaluation"]] == [1, 7, 28]
+        assert [e["horizon_days"] for e in result["evaluation"]] == [1, 2, 3, 4, 5, 6, 7, 14, 28]
         for e in result["evaluation"]:
             assert e["train_last_target"] <= result["cutoff"] < e["test_first_origin"]
             assert e["test_samples"] >= 2
@@ -52,7 +55,7 @@ def verify_api(request):
                     row[f"{kind}_{metric}"] = v
             rows.append(row)
         records.append({"crop": crop, "grade": grade, **result})
-    assert len(rows) == 36
+    assert len(rows) == 12 * 9  # 12 series x horizons 1-7, 14, 28
     with (OUT / "metrics.csv").open("w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=list(rows[0]))
         writer.writeheader()
@@ -98,13 +101,14 @@ def verify_browser(browser):
     page.get_by_role("link", name="양파", exact=True).click()
     expect(page.get_by_role("heading", name="양파(특) 거래 가격 바로 보기")).to_be_visible()
     expect(page.get_by_role("figure", name="가격 차트", exact=False)).to_be_visible()
-    expect(page.get_by_text("1·7·28일 후 예측을 이은 선", exact=False)).to_be_visible()
+    expect(page.get_by_text("1~7일·14일·28일 후 예측을 이은 선", exact=False)).to_be_visible()
     expect(page.get_by_role("button", name="3개월", exact=True)).to_have_attribute("aria-pressed", "true")
     expect(page.get_by_role("link", name="Charting by TradingView", exact=False)).to_have_count(1)
     table = page.get_by_role("region", name="일자별 가격")
-    # On the snapshot, onion special publishes a model for 7 and 28 days and persistence for 1 day.
-    expect(table.get_by_text("7일 후 예측", exact=True)).to_be_visible()
-    expect(table.get_by_text("1일 후 예측", exact=True)).to_have_count(0)
+    # On the snapshot, onion special publishes a model for 14 and 28 days and withholds the 1~7 day block.
+    expect(table.get_by_text("14일 후 예측", exact=True)).to_be_visible()
+    expect(table.get_by_text("7일 후 예측", exact=True)).to_have_count(0)
+    expect(page.get_by_text("1~7일 예측 보류", exact=False)).to_be_visible()
     assert table.locator("tbody tr:not(.forecast-row)").count() == 10
     table.get_by_role("button", name="더 보기", exact=False).click()
     assert table.locator("tbody tr:not(.forecast-row)").count() > 10

@@ -38,24 +38,26 @@ def test_real_data_batch(tmp_path):
     with TestClient(create_app(tmp_path/"justick.db")) as client:
         r=client.get("/api/forecast/cabbage/HIGH")
         assert r.status_code == 200
-        assert [f["horizon"] for f in r.json()["forecasts"]] == [1,7,28]
+        assert {7, 14, 28} <= {f["horizon"] for f in r.json()["forecasts"]}
         assert r.json()["as_of"] == "2025-06-10"
-        assert len(r.json()["evaluation"]) == 3
+        assert len(r.json()["evaluation"]) == 9
         assert len(r.json()["training_code_sha256"]) == 64
         assert r.json()["versions"]["python"]
-        # Each horizon is decided on its own. Where HGB does not beat persistence, that
-        # horizon publishes persistence and reports persistence's own error.
-        horizons = r.json()["selection"]["horizons"]
-        assert set(horizons) == {"1", "7", "28"}
-        for h, choice in horizons.items():
-            evaluation = next(e for e in r.json()["evaluation"] if e["horizon_days"] == int(h))
+        # Each horizon block is decided on its own. Where HGB does not beat persistence,
+        # that block publishes persistence and reports persistence's own error.
+        blocks = r.json()["selection"]["blocks"]
+        assert set(blocks) == {"1-7", "14", "28"}
+        for label, choice in blocks.items():
             beats = choice["candidates"]["hist-gradient-boosting"] < 1
             assert choice["decision"] == ("hist-gradient-boosting" if beats else "persistence")
-            assert (evaluation["model"] == evaluation["baseline"]) == (not beats)
-        assert r.json()["model_key"] == "per-horizon"
+            for h in choice["horizons"]:
+                evaluation = next(e for e in r.json()["evaluation"] if e["horizon_days"] == h)
+                assert (evaluation["model"] == evaluation["baseline"]) == (not beats)
+        assert r.json()["model_key"] == "per-block"
+        decision = {str(h): choice["decision"] for choice in blocks.values() for h in choice["horizons"]}
         history = client.get("/api/series/cabbage/HIGH?period=daily&limit=1").json()
         for f in r.json()["forecasts"]:
-            if horizons[str(f["horizon"])]["decision"] == "persistence":
+            if decision[str(f["horizon"])] == "persistence":
                 assert f["price"] == history[-1]["price"]
         assert len(client.get("/api/series/cabbage/HIGH").json()) == 90
 

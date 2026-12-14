@@ -31,6 +31,23 @@ FEATURES = ["price", "intake", "lag1", "lag7", "mean3", "std7", "sin_year", "cos
 WINDOW = 28
 WINDOW_COLUMNS = [f"w{i}" for i in range(WINDOW)]
 SEED = 42
+# Horizons are trained and published in blocks: one model per candidate covers every horizon
+# in a block (the horizon is an input), and the gate picks one model per block, so the
+# 1–7 day path comes from a single model instead of seven independent ones.
+BLOCKS = ((1, 2, 3, 4, 5, 6, 7), (14,), (28,))
+
+
+def block_label(block) -> str:
+    return f"{block[0]}-{block[-1]}" if len(block) > 1 else str(block[0])
+
+
+def parse_blocks(text: str) -> tuple[tuple[int, ...], ...]:
+    """'1-7,14,28' -> ((1..7), (14,), (28,))."""
+    blocks = []
+    for part in text.split(","):
+        first, _, last = part.partition("-")
+        blocks.append(tuple(range(int(first), int(last or first) + 1)))
+    return tuple(blocks)
 
 
 class InsufficientData(ValueError):
@@ -146,7 +163,31 @@ def _windows(X: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
     return w / last[:, None] - 1.0, last
 
 
-class DLinear:
+class HorizonHeads:
+    """For sequence models: one fitted head per value of the `horizon` column, if present.
+
+    Tree models instead take `horizon` as an ordinary input and share one fit across a block.
+    """
+
+    def fit(self, X, y):
+        y = np.asarray(y, dtype=float)
+        groups = X["horizon"].to_numpy() if "horizon" in X else np.zeros(len(X))
+        self.heads_ = {}
+        for h in np.unique(groups):
+            mask = groups == h
+            self.heads_[int(h)] = type(self)(**self._init_params())._fit_one(X[mask], y[mask])
+        return self
+
+    def predict(self, X):
+        groups = X["horizon"].to_numpy() if "horizon" in X else np.zeros(len(X))
+        out = np.empty(len(X))
+        for h in np.unique(groups):
+            mask = groups == h
+            out[mask] = self.heads_[int(h)]._predict_one(X[mask])
+        return out
+
+
+class DLinear(HorizonHeads):
     """DLinear (Zeng et al., 2023) for one horizon: the window is split into a moving-average
     trend and the seasonal remainder, each mapped to the target by its own linear layer.
 
@@ -164,21 +205,24 @@ class DLinear:
         trend = np.lib.stride_tricks.sliding_window_view(padded, self.kernel, axis=1).mean(axis=2)
         return np.hstack([trend, z - trend]), last
 
-    def fit(self, X, y):
+    def _fit_one(self, X, y):
         from sklearn.linear_model import Ridge
         features, last = self._components(X)
         self.linear_ = Ridge(alpha=self.alpha).fit(features, np.asarray(y, dtype=float) / last - 1.0)
         return self
 
-    def predict(self, X):
+    def _predict_one(self, X):
         features, last = self._components(X)
         return last * (1.0 + self.linear_.predict(features))
 
+    def _init_params(self) -> dict:
+        return {"kernel": self.kernel, "alpha": self.alpha}
+
     def get_params(self, deep: bool = True) -> dict:
-        return {"kernel": self.kernel, "alpha": self.alpha, "window": WINDOW}
+        return {**self._init_params(), "window": WINDOW}
 
 
-class LSTMForecaster:
+class LSTMForecaster(HorizonHeads):
     """The 2025 service's network (2-layer LSTM, 64 hidden units, dropout 0.2, AdamW) for one
     horizon, trained from scratch on each run. EWC continual updates are not reproduced; see
     docs/decisions/0001-model-candidates.md.
@@ -204,7 +248,7 @@ class LSTMForecaster:
 
         return Net(self.hidden, self.layers, self.dropout)
 
-    def fit(self, X, y):
+    def _fit_one(self, X, y):
         torch = _torch()
         torch.manual_seed(SEED)
         z, last = _windows(X)
@@ -223,16 +267,19 @@ class LSTMForecaster:
         self.net_.eval()
         return self
 
-    def predict(self, X):
+    def _predict_one(self, X):
         torch = _torch()
         z, last = _windows(X)
         with torch.no_grad():
             change = self.net_(torch.tensor(z[..., None], dtype=torch.float32)).numpy()
         return last * (1.0 + change.astype(float))
 
-    def get_params(self, deep: bool = True) -> dict:
+    def _init_params(self) -> dict:
         return {"hidden": self.hidden, "layers": self.layers, "dropout": self.dropout, "epochs": self.epochs,
-                "lr": self.lr, "batch_size": self.batch_size, "window": WINDOW}
+                "lr": self.lr, "batch_size": self.batch_size}
+
+    def get_params(self, deep: bool = True) -> dict:
+        return {**self._init_params(), "window": WINDOW}
 
     # The network class is built lazily (torch is optional), so pickle weights, not the module.
     def __getstate__(self):
@@ -278,7 +325,7 @@ def model_factory(model_key: str) -> ForecastModel:
 
 
 def model_columns(model_key: str) -> list[str]:
-    return MODELS[model_key][1]
+    return MODELS[model_key][1] + ["horizon"]
 
 
 def save_model(model: ForecastModel, path: Path) -> None:
@@ -391,9 +438,10 @@ def log_mlflow(uri: str, run_dir: Path, metadata: dict, tags: dict | None = None
 
 
 def run(crop: str, grade: str, source: Path, out: Path, holdout_days: int = 90,
-        horizons: tuple[int, ...] = (1, 7, 28), as_of: str | None = None,
+        blocks: tuple[tuple[int, ...], ...] = BLOCKS, as_of: str | None = None,
         mlflow_uri: str | None = None, model_key: str = MODEL_KEYS[0],
         mlflow_tags: dict | None = None) -> Path:
+    horizons = [h for block in blocks for h in block]
     if holdout_days < 1 or not horizons or any(h < 1 for h in horizons) or len(set(horizons)) != len(horizons):
         raise ValueError("Holdout and unique horizons must be positive")
     estimator = model_factory(model_key)
@@ -413,29 +461,38 @@ def run(crop: str, grade: str, source: Path, out: Path, holdout_days: int = 90,
     run_dir = out / run_id
     run_dir.mkdir(parents=True, exist_ok=False)
     evaluations, future, preds = [], [], []
-    for h in horizons:
-        samples = make_examples(series, features, h)
+    columns = model_columns(model_key)
+    for block in blocks:
+        label = block_label(block)
+        samples = pd.concat([make_examples(series, features, h).assign(horizon=h) for h in block], ignore_index=True)
         train, test = split_examples(samples, cutoff)
-        columns = model_columns(model_key)
         model = model_factory(model_key).fit(train[columns], train["actual"])
         pred = np.maximum(0, model.predict(test[columns]))
-        evaluations.append({
-            "horizon_days": h, "train_samples": len(train), "test_samples": len(test),
-            "train_last_target": str(train["target_date"].max().date()),
-            "test_first_origin": str(test["origin_date"].min().date()),
-            "baseline": metrics(test["actual"], test["price"]),
-            "model": metrics(test["actual"], pred),
-        })
-        preds.append(test[["origin_date", "target_date", "actual"]].assign(
-            horizon_days=h, prediction=pred, baseline=test["price"].to_numpy()))
+        test = test.assign(prediction=pred)
+        for h in block:
+            part, fit_part = test[test["horizon"] == h], train[train["horizon"] == h]
+            if len(part) < 2:
+                raise InsufficientData(f"Insufficient test samples for {h}-day horizon: {len(part)}")
+            evaluations.append({
+                "horizon_days": h, "block": label, "train_samples": len(fit_part), "test_samples": len(part),
+                "train_last_target": str(fit_part["target_date"].max().date()),
+                "test_first_origin": str(part["origin_date"].min().date()),
+                "baseline": metrics(part["actual"], part["price"]),
+                "model": metrics(part["actual"], part["prediction"]),
+            })
+        preds.append(test[["origin_date", "target_date", "actual", "horizon", "prediction"]]
+                     .rename(columns={"horizon": "horizon_days"}).assign(baseline=test["price"].to_numpy()))
         # Preserve holdout model separately from the final, refitted forecast model.
-        save_model(model, run_dir / f"evaluation_h{h}.joblib")
+        save_model(model, run_dir / f"evaluation_h{label}.joblib")
         final = model_factory(model_key).fit(samples[columns], samples["actual"])
-        save_model(final, run_dir / f"forecast_h{h}.joblib")
-        prediction = max(0.0, float(final.predict(features.iloc[[-1]][columns])[0]))
-        target = latest + pd.Timedelta(days=h)
-        future.append({"year": target.year, "month": target.month, "day": target.day,
-                       "avg_price": int(round(prediction)), "rate": grade, "horizon_days": h})
+        save_model(final, run_dir / f"forecast_h{label}.joblib")
+        for h in block:
+            target = latest + pd.Timedelta(days=h)
+            if target.dayofweek == 6:  # Garak holds no auctions on Sundays; there is no price to forecast.
+                continue
+            prediction = max(0.0, float(final.predict(features.iloc[[-1]].assign(horizon=h)[columns])[0]))
+            future.append({"year": target.year, "month": target.month, "day": target.day,
+                           "avg_price": int(round(prediction)), "rate": grade, "horizon_days": h})
     forecasts = pd.DataFrame(future)
     forecasts.to_csv(run_dir / "forecast.csv", index=False)
     predictions = pd.concat(preds, ignore_index=True)
@@ -446,7 +503,7 @@ def run(crop: str, grade: str, source: Path, out: Path, holdout_days: int = 90,
         "training_code_sha256": sha256(Path(__file__)),
         "source_rows_for_grade": len(series), "first_date": str(series["date"].min().date()),
         "as_of": str(latest.date()), "cutoff": str(cutoff.date()), "holdout_days": holdout_days,
-        "horizons": list(horizons), "features": model_columns(model_key), "seed": SEED,
+        "horizons": horizons, "blocks": [list(b) for b in blocks], "features": columns, "seed": SEED,
         "model": {"LSTMForecaster": "LSTM"}.get(type(estimator).__name__, type(estimator).__name__), "model_key": model_key, "model_params": params,
         "versions": versions,
         "evaluation": evaluations,
@@ -468,14 +525,14 @@ def main():
     p.add_argument("--source", type=Path, help="Override historical CSV")
     p.add_argument("--out", type=Path, default=ROOT / "rebuild" / "runs")
     p.add_argument("--holdout-days", type=int, default=90)
-    p.add_argument("--horizons", type=int, nargs="+", default=[1, 7, 28])
+    p.add_argument("--blocks", type=parse_blocks, default=BLOCKS, help="Horizon blocks, e.g. 1-7,14,28")
     p.add_argument("--as-of", help="Historical date YYYY-MM-DD")
     p.add_argument("--model", choices=MODEL_KEYS, default=MODEL_KEYS[0])
     p.add_argument("--mlflow-uri", help="Optional MLflow tracking URI; install extra requirements")
     args = p.parse_args()
     source = args.source or source_csv(args.crop)
     path = run(args.crop, args.grade, source, args.out, args.holdout_days,
-               tuple(args.horizons), args.as_of, args.mlflow_uri, model_key=args.model)
+               args.blocks, args.as_of, args.mlflow_uri, model_key=args.model)
     print(f"Run complete: {path}")
     print(f"Report: {path / 'report.html'}")
 

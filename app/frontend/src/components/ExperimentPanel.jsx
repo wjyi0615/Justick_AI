@@ -1,5 +1,5 @@
 import React from 'react';
-import { money, useRequest } from '../lib/api';
+import { blockLabel, money, useRequest } from '../lib/api';
 import RequestState from './RequestState';
 
 const modelNames = { 'hist-gradient-boosting': 'HGB', xgboost: 'XGBoost', dlinear: 'DLinear', lstm: 'LSTM', persistence: '직전 가격' };
@@ -10,20 +10,20 @@ const reasons = {
   'no candidate beat persistence': '모든 후보가 직전 가격보다 부정확',
 };
 
-// One row per horizon: the gate decides 1, 7 and 28 days separately.
+// One row per horizon block: the gate decides 1–7, 14 and 28 days separately.
 function Selection({ selection }) {
-  if (!selection?.horizons) return null;
+  if (!selection?.blocks) return null;
   const score = value => (value == null ? '—' : value.toFixed(3));
   return <>
-    <div className="table-wrap"><table><thead><tr><th>예측 기간</th><th>게시 모델</th><th>선택 이유</th><th>후보 점수 (직전 가격 대비 MAE 비율, 1 미만이어야 게시)</th></tr></thead>
-      <tbody>{Object.entries(selection.horizons).map(([horizon, choice]) => <tr key={horizon}>
-        <td>{horizon}일</td>
+    <div className="table-wrap"><table><thead><tr><th>예측 기간</th><th>게시 모델</th><th>선택 이유</th><th>후보 점수 (직전 가격 대비 MAE 비율의 기간 평균, 1 미만이어야 게시)</th></tr></thead>
+      <tbody>{Object.entries(selection.blocks).map(([label, choice]) => <tr key={label}>
+        <td>{blockLabel(label)}</td>
         <td>{modelNames[choice.decision] || choice.decision}</td>
         <td>{reasons[choice.reason] || choice.reason}</td>
         <td>{Object.entries(choice.candidates).map(([key, value]) => `${modelNames[key] || key} ${score(value)}`).join(', ')}</td>
       </tr>)}</tbody>
     </table></div>
-    {Object.values(selection.horizons).some(choice => choice.decision === 'persistence') && <p>직전 가격으로 표시된 기간은 모든 후보 모델이 직전 가격보다 정확하지 않아 예측을 게시하지 않은 기간입니다.</p>}
+    {Object.values(selection.blocks).some(choice => choice.decision === 'persistence') && <p>직전 가격으로 표시된 기간은 모든 후보 모델이 직전 가격보다 정확하지 않아 예측을 게시하지 않은 기간입니다.</p>}
   </>;
 }
 

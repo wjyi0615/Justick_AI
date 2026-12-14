@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createChart, LineSeries, CandlestickSeries, HistogramSeries, AreaSeries } from 'lightweight-charts';
-import { isThin, isWithheld, number, publishedForecasts } from '../lib/api';
+import { blockLabel, isThin, number, publishedForecasts, withheldBlocks } from '../lib/api';
 import { bucketStart, candles } from '../lib/candles';
 
 const UP = '#dc2626', DOWN = '#2563eb', PRICE = '#2563eb', FORECAST = '#f97316';
@@ -40,7 +40,7 @@ export default function StockChart({ history, forecast, period, range }) {
     .filter(row => Number.isFinite(row.value)), [history]);
   const bars = useMemo(() => (period === 'daily' ? null : candles(history, period)), [history, period]);
   const points = forecastPoints(forecast);
-  const withheld = (forecast?.forecasts || []).map(point => point.horizon).filter(horizon => isWithheld(forecast, horizon));
+  const withheld = withheldBlocks(forecast).map(blockLabel);
 
   useEffect(() => {
     if (!box.current || daily.length === 0) return undefined;
@@ -116,11 +116,11 @@ export default function StockChart({ history, forecast, period, range }) {
         : <> 시 {number(shown.row.open)} 고 {number(shown.row.high)} 저 {number(shown.row.low)} 종 {number(shown.row.close)} · 반입량 {number(shown.row.intake)}톤</>)}
       {shown.forecast && <> <span style={{ color: FORECAST }}>{shown.forecast.horizon}일 후 예측 {number(shown.forecast.price)}원{Number.isFinite(shown.forecast.mae) && ` · 과거 평균 오차 ±${number(Math.round(shown.forecast.mae))}원`}</span></>}
     </div>
-    {withheld.length > 0 && <div className="stock-withheld">{withheld.join('·')}일 예측 보류 · 최근 평가에서 예측이 직전 가격보다 부정확했어요</div>}
+    {withheld.length > 0 && <div className="stock-withheld">{withheld.join('·')} 예측 보류 · 최근 평가에서 예측이 직전 가격보다 부정확했어요</div>}
     <div ref={box} className="stock-canvas" role="figure" aria-label={`가격 차트 (${period === 'daily' ? '일별 평균가' : period === 'weekly' ? '주봉' : '월봉'}), 아래는 반입량`} />
     <p className="chart-note">
       {period === 'daily'
-        ? '파란 선은 일별 평균 낙찰가입니다. 주황 점선은 1·7·28일 후 예측을 이은 선이며, 그 사이 날짜의 예측은 아닙니다. 옅은 주황 선은 과거 평가에서의 평균 오차 범위입니다.'
+        ? '파란 선은 일별 평균 낙찰가입니다. 주황 점선은 1~7일·14일·28일 후 예측을 이은 선이며, 7일 이후 점 사이 날짜의 예측은 아닙니다. 경매가 없는 일요일은 예측하지 않습니다. 옅은 주황 선은 과거 평가에서의 평균 오차 범위입니다.'
         : `${period === 'weekly' ? '주' : '월'}봉의 시가·종가는 그 기간 첫·마지막 거래일의 평균가, 고가·저가는 기간 중 일평균가의 최고·최저입니다. 주황 점은 예측가입니다.`}
       {' '}아래 막대는 반입량이며, 일별 화면의 주황 막대는 거래가 평소의 절반 이하인 날입니다.
     </p>
