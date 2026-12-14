@@ -54,6 +54,13 @@ def test_real_data_batch(tmp_path):
                 evaluation = next(e for e in r.json()["evaluation"] if e["horizon_days"] == h)
                 assert (evaluation["model"] == evaluation["baseline"]) == (not beats)
         assert r.json()["model_key"] == "per-block"
+        # Every horizon a model published carries an additive explanation of its forecast.
+        explained = r.json()["explanations"]
+        for f in r.json()["forecasts"]:
+            if decision_of := next(c["decision"] for c in blocks.values() if f["horizon"] in c["horizons"]):
+                if decision_of != "persistence":
+                    e = explained[str(f["horizon"])]
+                    assert e["base"] + sum(e["groups"].values()) == pytest.approx(f["price"], abs=1)
         decision = {str(h): choice["decision"] for choice in blocks.values() for h in choice["horizons"]}
         history = client.get("/api/series/cabbage/HIGH?period=daily&limit=1").json()
         for f in r.json()["forecasts"]:

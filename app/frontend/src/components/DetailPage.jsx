@@ -5,6 +5,7 @@ import { produce, grades, periods, detailPath } from '../data/produce';
 import { useRequest, change, isPreviousDay, money, number } from '../lib/api';
 import { PageWrapper, HeaderTitle, PeriodButtons, PeriodButton, GraphSection } from './DetailPageStyle';
 import StockChart, { RANGES } from './StockChart';
+import ForecastReason from './ForecastReason';
 import PriceTable from './PriceTable';
 import ExperimentPanel from './ExperimentPanel';
 import RequestState from './RequestState';
@@ -50,6 +51,7 @@ function Detail({ item, grade }) {
       </div>
         <RequestState request={history} empty={history.data?.date.length === 0} />
         {history.data?.date.length > 0 && <StockChart history={history.data} forecast={forecast.data} period={period} range={range} />}
+        {history.data?.date.length > 0 && <ForecastReason forecast={forecast.data} latest={{ date: history.data.date.at(-1), price: history.data.price.at(-1), intake: history.data.intake.at(-1) }} />}
         {forecast.error && <RequestState request={forecast} />}
         <RequestState request={series} empty={series.data?.length === 0} />
         {series.data?.length > 0 && <PriceTable rows={series.data} forecast={forecast.data} period={period} />}

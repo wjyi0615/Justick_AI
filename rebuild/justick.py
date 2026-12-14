@@ -324,6 +324,48 @@ def model_factory(model_key: str) -> ForecastModel:
     return MODELS[model_key][0]()
 
 
+# Inputs grouped into what a reader can follow. Correlated inputs (today's price, lags,
+# the 3-day mean) carry the same information, so their contributions are summed.
+GROUPS = {"price": "level", "lag1": "level", "lag7": "level", "mean3": "level", "std7": "volatility",
+          "intake": "intake", "sin_year": "season", "cos_year": "season", "weekday": "weekday",
+          "horizon": "horizon"}
+
+
+def explain(model, X: pd.DataFrame) -> list[dict] | None:
+    """Additive contributions in won, per input group, for each row of X.
+
+    Each row is {"method", "base", "groups"} with base + sum(groups) == the model's prediction
+    (before clipping at 0). Tree models use exact Tree SHAP, where base is the average
+    prediction over the training data. DLinear is linear, so its terms are exact: base is
+    today's price (plus the intercept) and the groups are the trend and seasonal heads.
+    The LSTM has no explanation.
+    """
+    if isinstance(model, LSTMForecaster):
+        return None
+    if isinstance(model, DLinear):
+        out = []
+        for i in range(len(X)):
+            row = X.iloc[[i]]
+            head = model.heads_[int(row["horizon"].iloc[0]) if "horizon" in row else 0]
+            features, last = head._components(row)
+            coef, half = head.linear_.coef_, len(WINDOW_COLUMNS)
+            out.append({"method": "linear", "base": float(last[0] * (1 + head.linear_.intercept_)),
+                        "groups": {"trend": float(last[0] * features[0, :half] @ coef[:half]),
+                                   "seasonal": float(last[0] * features[0, half:] @ coef[half:])}})
+        return out
+    import shap
+    explainer = shap.TreeExplainer(model)
+    values = np.asarray(explainer.shap_values(X))
+    base = float(np.ravel(explainer.expected_value)[0])
+    out = []
+    for row in values:
+        groups: dict[str, float] = {}
+        for column, value in zip(X.columns, row):
+            groups[GROUPS[column]] = groups.get(GROUPS[column], 0.0) + float(value)
+        out.append({"method": "tree-shap", "base": base, "groups": groups})
+    return out
+
+
 def model_columns(model_key: str) -> list[str]:
     return MODELS[model_key][1] + ["horizon"]
 
@@ -460,7 +502,7 @@ def run(crop: str, grade: str, source: Path, out: Path, holdout_days: int = 90,
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
     run_dir = out / run_id
     run_dir.mkdir(parents=True, exist_ok=False)
-    evaluations, future, preds = [], [], []
+    evaluations, future, preds, explanations = [], [], [], {}
     columns = model_columns(model_key)
     for block in blocks:
         label = block_label(block)
@@ -490,9 +532,13 @@ def run(crop: str, grade: str, source: Path, out: Path, holdout_days: int = 90,
             target = latest + pd.Timedelta(days=h)
             if target.dayofweek == 6:  # Garak holds no auctions on Sundays; there is no price to forecast.
                 continue
-            prediction = max(0.0, float(final.predict(features.iloc[[-1]].assign(horizon=h)[columns])[0]))
+            origin = features.iloc[[-1]].assign(horizon=h)[columns]
+            prediction = max(0.0, float(final.predict(origin)[0]))
             future.append({"year": target.year, "month": target.month, "day": target.day,
                            "avg_price": int(round(prediction)), "rate": grade, "horizon_days": h})
+            reason = explain(final, origin)
+            if reason:
+                explanations[str(h)] = reason[0]
     forecasts = pd.DataFrame(future)
     forecasts.to_csv(run_dir / "forecast.csv", index=False)
     predictions = pd.concat(preds, ignore_index=True)
@@ -506,7 +552,7 @@ def run(crop: str, grade: str, source: Path, out: Path, holdout_days: int = 90,
         "horizons": horizons, "blocks": [list(b) for b in blocks], "features": columns, "seed": SEED,
         "model": {"LSTMForecaster": "LSTM"}.get(type(estimator).__name__, type(estimator).__name__), "model_key": model_key, "model_params": params,
         "versions": versions,
-        "evaluation": evaluations,
+        "evaluation": evaluations, "explanations": explanations,
         "protocol": "fixed model; train target <= cutoff; test origin > cutoff; exact calendar date",
         "final_model": "refitted on all labeled examples available at as_of; not the holdout model",
     }

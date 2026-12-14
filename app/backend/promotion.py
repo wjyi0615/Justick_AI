@@ -61,7 +61,7 @@ def combine(series: pd.DataFrame, metas: dict, forecasts: dict, decisions: dict)
     base = next(iter(metas.values()))
     blocks = {"-".join(map(str, (b[0], b[-1]))) if len(b) > 1 else str(b[0]): b for b in base["blocks"]}
     persisted_meta, persisted = persistence_bundle(series, base)
-    rows, evaluation, selection, horizon_models = [], [], {}, {}
+    rows, evaluation, selection, horizon_models, explanations = [], [], {}, {}, {}
     for label, (decision, reason, champion) in decisions.items():
         block = blocks[label]
         chosen_rows = persisted if decision == PERSISTENCE else forecasts[decision]
@@ -69,6 +69,8 @@ def combine(series: pd.DataFrame, metas: dict, forecasts: dict, decisions: dict)
         rows.append(chosen_rows[chosen_rows["horizon_days"].isin(block)])
         evaluation += [e for e in chosen_eval if e["horizon_days"] in block]
         horizon_models.update({str(h): decision for h in block})
+        if decision != PERSISTENCE:
+            explanations.update({str(h): e for h, e in metas[decision].get("explanations", {}).items() if int(h) in block})
         scores = {key: block_ratio(meta, block) for key, meta in metas.items()}
         selection[label] = {
             "horizons": list(block),
@@ -80,7 +82,7 @@ def combine(series: pd.DataFrame, metas: dict, forecasts: dict, decisions: dict)
     meta = {**base, "run_id": f"{base['run_id']}-selected", "model_key": "per-block",
             "model": " · ".join(f"{label}일 {names[d]}" for label, (d, _, _) in decisions.items()),
             "model_params": {key: metas[key]["model_params"] for key in used if key != PERSISTENCE},
-            "horizon_models": horizon_models,
+            "horizon_models": horizon_models, "explanations": explanations,
             "evaluation": sorted(evaluation, key=lambda e: e["horizon_days"]), "selection": {"blocks": selection}}
     meta.pop("mlflow_run_id", None)
     return meta, pd.concat(rows, ignore_index=True).sort_values("horizon_days", ignore_index=True)

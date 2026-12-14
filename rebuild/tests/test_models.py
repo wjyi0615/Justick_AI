@@ -88,3 +88,29 @@ def test_sequence_models_fit_one_head_per_horizon():
     model = DLinear(alpha=1e-6).fit(X, y)
     assert set(model.heads_) == {1, 7}
     np.testing.assert_allclose(model.predict(X), y, rtol=1e-3)
+
+
+@pytest.mark.parametrize("key", ["hist-gradient-boosting", "xgboost", "dlinear"])
+def test_explanations_add_up_to_the_prediction(key):
+    if key == "xgboost":
+        pytest.importorskip("xgboost")
+    from rebuild.justick import explain
+    rng = np.random.default_rng(7)
+    X = pd.DataFrame(rng.normal(size=(150, len(FEATURES))), columns=FEATURES)
+    walk = 1000 + np.cumsum(rng.normal(size=(150, len(WINDOW_COLUMNS))), axis=1)
+    X = X.join(pd.DataFrame(walk, columns=WINDOW_COLUMNS))
+    X["horizon"] = rng.integers(1, 8, size=len(X))
+    y = pd.Series(1000 + X["price"] * 30 + (X["w0"] - 1000) + X["horizon"] * 5)
+    X = X[model_columns(key)]
+    model = model_factory(key).fit(X, y)
+    rows = X.iloc[-3:]
+    explained = explain(model, rows)
+    assert len(explained) == 3
+    for row, prediction in zip(explained, model.predict(rows)):
+        assert row["base"] + sum(row["groups"].values()) == pytest.approx(prediction, rel=1e-4)
+        assert set(row["groups"]) <= {"level", "volatility", "intake", "season", "weekday", "horizon", "trend", "seasonal"}
+
+
+def test_lstm_has_no_explanation():
+    from rebuild.justick import LSTMForecaster, explain
+    assert explain(LSTMForecaster(), pd.DataFrame()) is None

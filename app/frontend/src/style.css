@@ -48,6 +48,19 @@ input:focus-visible { outline: 2px solid #2db400; outline-offset: 3px; }
 .stock-withheld { display: inline-block; margin: 0 4px 6px; font-size: 12px; color: #666; background: #f5f5f5; border-radius: 6px; padding: 2px 8px; }
 .empty-chart { height: 250px; display: grid; place-items: center; color: #666; }
 .chart-note, .historical-note { font-size: 12px; color: #666; text-align: center; margin: 12px auto; padding: 0 10px; }
+.forecast-reason { max-width: 720px; margin: 28px auto 0; padding: 0 10px; }
+.forecast-reason h2 { font-size: 16px; font-weight: 700; margin: 0 0 10px; }
+.reason-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.reason-tabs button { border: 1px solid #ddd; background: #fff; border-radius: 6px; padding: 4px 10px; font-size: 13px; }
+.reason-tabs button.active { background: #f97316; border-color: #f97316; color: #fff; }
+.reason-title { font-size: 14px; margin: 0 0 8px; }
+.forecast-reason table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.forecast-reason th { text-align: left; font-weight: 500; padding: 7px 8px; border-bottom: 1px solid #eee; }
+.forecast-reason td { text-align: right; padding: 7px 8px; border-bottom: 1px solid #eee; white-space: nowrap; }
+.forecast-reason td.up { color: #dc2626; } .forecast-reason td.down { color: #2563eb; }
+.reason-bar { width: 30%; } .reason-bar span { display: block; height: 8px; border-radius: 4px; margin-left: auto; }
+.reason-bar span.up { background: rgba(220,38,38,.6); } .reason-bar span.down { background: rgba(37,99,235,.6); }
+.reason-base th, .reason-base td { color: #666; } .reason-total th, .reason-total td { font-weight: 700; border-bottom: 0; }
 .price-table { max-width: 720px; margin: 28px auto 0; padding: 0 10px; }
 .price-table h2 { font-size: 16px; font-weight: 700; margin: 0 0 10px; }
 .price-table table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
@@ -82,6 +95,8 @@ footer a { text-decoration: underline; }
   .detail-grade { margin-top: -30px; }
   .period-row { padding: 0; }
   .stock-canvas { height: 320px; }
+  .reason-bar { display: none; }
+  .forecast-reason th, .forecast-reason td { font-size: 13px; padding: 6px 4px; }
 }
 @media (max-width: 600px) {
   .category-icon { width: 48px; height: 48px; }
