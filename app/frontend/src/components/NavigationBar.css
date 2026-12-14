@@ -1,12 +1,18 @@
 /* src/components/NavigationBar.css */
 .navbar-large {
-  transition: all 0.3s ease;
-  padding-top: 10px;
-  padding-bottom: 10px;
+  height: var(--navbar-height);
+  padding-top: 0;
+  padding-bottom: 0;
   font-size: 1rem;
-  box-shadow: none;
-  background-color: white !important;
-  /* ✅ Bootstrap override */
+  background-color: rgba(255, 255, 255, 0.96) !important;
+  border-bottom: 1px solid #eee;
+  backdrop-filter: blur(6px);
+}
+
+.navbar-logo {
+  display: block;
+  height: 40px;
+  width: auto;
 }
 
 .navbar-shrink {
