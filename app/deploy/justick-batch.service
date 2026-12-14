@@ -5,5 +5,5 @@ After=docker.service
 
 [Service]
 Type=oneshot
-WorkingDirectory=/opt/nongsan-forecast
+WorkingDirectory=/opt/Justick_AI
 ExecStart=/usr/bin/docker compose run --rm batch
