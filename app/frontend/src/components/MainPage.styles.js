@@ -131,8 +131,9 @@ export const CardWrapperBox = styled.div`
   border-radius: 16px;
   /*box-shadow: 0 2px 8px rgba(0,0,0,0.05);*/
   max-width: min(100%, calc((192px + 13px) * 4 + 48px));
-  overflow-x: auto;
   position: relative;
+  flex: 1 1 560px;
+  min-width: 0;
   
 `;
 
@@ -155,6 +156,7 @@ export const WeatherTopBox = styled.div`
      @media (max-width: 600px) { margin-left: 8px; width: 80px; height: 80px; } 
   }
 
+  .weather-text a { color: inherit; }
   .weather-text {
     display: flex;
     flex-direction: column;
@@ -244,16 +246,10 @@ export const PriceDate = styled.div`
   }
 `;
 
-export const ScrollContainer = styled.div`
-  overflow-x: auto;
-  padding-bottom: 6px;
-`;
-
+// Cards wrap into as many columns as fit, so none are cut off at the edge.
 export const CardGrid = styled.div`
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(192px, 1fr));
-  grid-auto-flow: column;
-  grid-template-rows: repeat(2, auto);
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
   gap: 16px;
-  width: max-content;
+  @media (max-width: 600px) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 `;

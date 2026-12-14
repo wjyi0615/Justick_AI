@@ -72,8 +72,15 @@ def verify_browser(browser):
     page = browser.new_page(viewport={"width": 1440, "height": 1000}, device_scale_factor=1)
     errors = []
     page.on("pageerror", lambda err: errors.append(str(err)))
+    # Weather comes from Open-Meteo in the browser; a fixed reply keeps this hermetic.
+    page.route("https://api.open-meteo.com/**", lambda route: route.fulfill(json={"current": {
+        "time": "2025-06-10T15:00", "temperature_2m": 24.3, "relative_humidity_2m": 55,
+        "wind_speed_10m": 2.1, "weather_code": 61}}))
     page.goto(BASE, wait_until="networkidle")
     expect(page.get_by_role("heading", name='농산물 예측서비스 "딱대"')).to_be_visible()
+    weather = page.get_by_role("region", name="날씨 정보")
+    expect(weather.get_by_text("송파 가락시장: 24.3℃", exact=True)).to_be_visible()
+    expect(weather.get_by_text("날씨 정보 · 비", exact=True)).to_be_visible()
     expect(page.get_by_text("기준일(2025.06.10)", exact=True)).to_be_visible(timeout=30000)
     expect(page.get_by_role("link", name="상세 보기", exact=False)).to_have_count(6)
     assert page.evaluate("Array.from(document.images).every(img => img.complete && img.naturalWidth > 0)")
@@ -147,7 +154,9 @@ def verify_browser(browser):
 
     mobile = browser.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=1, is_mobile=True, has_touch=True)
     mobile.on("pageerror", lambda err: errors.append(str(err)))
+    mobile.route("https://api.open-meteo.com/**", lambda route: route.fulfill(status=503))
     mobile.goto(BASE, wait_until="networkidle")
+    expect(mobile.get_by_text("날씨를 불러오지 못했습니다", exact=True)).to_be_visible()
     expect(mobile.get_by_text("기준일(2025.06.10)", exact=True)).to_be_visible()
     assert mobile.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
     mobile.screenshot(path=str(OUT / "dashboard-mobile.png"), full_page=True)
