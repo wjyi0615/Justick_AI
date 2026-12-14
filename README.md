@@ -113,7 +113,7 @@ runs[runs["metrics.h7_model_mae"] < runs["metrics.h7_baseline_mae"]][["tags.crop
 
 ### 학습 파이프라인 (`rebuild/`)
 
-시간 순서 학습·평가 분리, 정확한 달력 날짜 기준 1·7·28일 예측, 데이터·코드 해시와 학습 조건 기록, 예측·검증 CSV와 HTML 보고서를 생성합니다. 후보 모델은 HGB, XGBoost, DLinear, LSTM(2025년 신경망 구성)이며, 예측 기간마다 직전 가격보다 정확한 후보만 게시합니다. 2025년의 EWC 지속학습과 4~6월 한정 학습은 재현하지 않았고, 이유는 [설계 결정 0001](docs/decisions/0001-model-candidates.md)에 있습니다. 실행법: [rebuild/README.md](rebuild/README.md)
+시간 순서 학습·평가 분리, 정확한 달력 날짜 기준 1·7·28일 예측, 데이터·코드 해시와 학습 조건 기록, 예측·검증 CSV와 HTML 보고서를 생성합니다. 매일 후보 모델은 HGB, XGBoost, DLinear이며, 예측 기간마다 직전 가격보다 정확한 후보만 게시합니다. LSTM(2025년 신경망 구성)도 같은 기준으로 비교해 봤지만, 이득에 비해 학습 시간이 20배 이상 늘어 매일 실행에서는 뺐습니다. 2025년의 EWC 지속학습과 4~6월 한정 학습은 재현하지 않았고, 이유는 [설계 결정 0001](docs/decisions/0001-model-candidates.md)에 있습니다. 실행법: [rebuild/README.md](rebuild/README.md)
 
 ### 화면
 

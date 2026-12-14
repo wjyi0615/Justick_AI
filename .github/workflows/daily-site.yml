@@ -42,7 +42,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: pip install -r app/requirements.txt -r rebuild/requirements-mlflow.txt -r rebuild/requirements-xgboost.txt -r rebuild/requirements-torch.txt
+      - run: pip install -r app/requirements.txt -r rebuild/requirements-mlflow.txt -r rebuild/requirements-xgboost.txt
       - name: Fetch Garak settlements
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
@@ -62,7 +62,7 @@ jobs:
         if: ${{ github.event_name == 'schedule' || inputs.publish }}
         run: |
           JUSTICK_STATE=state python -m app.backend.batch --source-dir market \
-            --model hist-gradient-boosting --model xgboost --model dlinear --model lstm \
+            --model hist-gradient-boosting --model xgboost --model dlinear \
             --mlflow-uri "sqlite:///$PWD/mlflow/mlflow.db" \
             --mlflow-tag "market_data_commit=$(git -C market rev-parse HEAD)" \
             --mlflow-tag "code_commit=$GITHUB_SHA" \
