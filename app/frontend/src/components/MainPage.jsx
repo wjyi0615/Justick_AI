@@ -19,8 +19,12 @@ export default function MainPage() {
   useEffect(() => {
     const controller = new AbortController();
     setMarket({ grade, loading: true });
-    Promise.allSettled(produce.map(item => getJSON(`/api/series/${item.apiKey}/${grade.toUpperCase()}?period=daily&limit=2`, controller.signal)))
-      .then(results => { if (!controller.signal.aborted) setMarket({ grade, results }); });
+    const base = item => `${item.apiKey}/${grade.toUpperCase()}`;
+    Promise.all([
+      Promise.allSettled(produce.map(item => getJSON(`/api/series/${base(item)}?period=daily&limit=30`, controller.signal))),
+      // A missing forecast only hides the card's forecast line; prices still show.
+      Promise.allSettled(produce.map(item => getJSON(`/api/forecast/${base(item)}`, controller.signal))),
+    ]).then(([results, forecasts]) => { if (!controller.signal.aborted) setMarket({ grade, results, forecasts }); });
     return () => controller.abort();
   }, [grade, attempt]);
   const results = market.grade === grade ? market.results : undefined;
@@ -51,7 +55,7 @@ export default function MainPage() {
         {failed && <div className="market-error" role="alert">일부 가격을 불러오지 못했습니다. <button onClick={() => setAttempt(n => n + 1)}>다시 시도</button></div>}
         <CardGrid aria-label="농산물 가격 목록">
           {/* A grade a crop barely trades in (onion HIGH on katSale) is left out rather than shown empty. */}
-          {produce.map((item, index) => hasGrade(item, grade) && <PriceCard key={item.key} item={item} grade={grade} rows={results?.[index].value} error={results?.[index].status === 'rejected'} loading={!results} />)}
+          {produce.map((item, index) => hasGrade(item, grade) && <PriceCard key={item.key} item={item} grade={grade} rows={results?.[index].value} forecast={market.grade === grade ? market.forecasts?.[index].value : undefined} error={results?.[index].status === 'rejected'} loading={!results} />)}
         </CardGrid>
       </CardWrapperBox>
       <div className="side-boxes">

@@ -1,12 +1,9 @@
 import React, { useState } from 'react';
-import { change, money, number } from '../lib/api';
+import { change, isThin, money, number } from '../lib/api';
 import { label } from './PriceGraph';
 import { source } from '../data/source';
 
 const FIRST_ROWS = 10;
-// Half the usual intake or less: prices on such days often jump on thin trading.
-const THIN_RATIO = 0.5;
-const isThin = row => Number.isFinite(row.intake) && row.usual_intake > 0 && row.intake <= row.usual_intake * THIN_RATIO;
 const unitName = { daily: '일자', weekly: '주', monthly: '월' };
 
 // Newest first, each row compared with the observation before it.

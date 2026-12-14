@@ -84,6 +84,9 @@ def verify_browser(browser):
     expect(page.get_by_text("기준일(2025.06.10)", exact=True)).to_be_visible(timeout=30000)
     expect(page.get_by_role("link", name="상세 보기", exact=False)).to_have_count(6)
     expect(page.get_by_text("준비중", exact=False)).to_have_count(0)
+    # Each card ends with the 7-day forecast, or says it is withheld when persistence was published.
+    expect(page.locator(".card-forecast")).to_have_count(6)
+    expect(page.locator(".sparkline")).to_have_count(6)
     assert page.evaluate("Array.from(document.images).every(img => img.complete && img.naturalWidth > 0)")
     page.evaluate("document.fonts.ready")
     page.screenshot(path=str(OUT / "dashboard-desktop.png"), full_page=True)
