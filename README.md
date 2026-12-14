@@ -113,7 +113,7 @@ runs[runs["metrics.h7_model_mae"] < runs["metrics.h7_baseline_mae"]][["tags.crop
 
 ### 학습 파이프라인 (`rebuild/`)
 
-시간 순서 학습·평가 분리, 정확한 달력 날짜 기준 1·7·28일 예측, 데이터·코드 해시와 학습 조건 기록, 예측·검증 CSV와 HTML 보고서를 생성합니다. 2025년 LSTM/EWC 배포 모델을 그대로 재현한 것은 아니며, 데이터 누수 방지와 실험 추적을 검증하기 위한 기준 구현입니다. 실행법: [rebuild/README.md](rebuild/README.md)
+시간 순서 학습·평가 분리, 정확한 달력 날짜 기준 1·7·28일 예측, 데이터·코드 해시와 학습 조건 기록, 예측·검증 CSV와 HTML 보고서를 생성합니다. 후보 모델은 HGB, XGBoost, DLinear, LSTM(2025년 신경망 구성)이며, 예측 기간마다 직전 가격보다 정확한 후보만 게시합니다. 2025년의 EWC 지속학습과 4~6월 한정 학습은 재현하지 않았고, 이유는 [설계 결정 0001](docs/decisions/0001-model-candidates.md)에 있습니다. 실행법: [rebuild/README.md](rebuild/README.md)
 
 ### 화면
 
@@ -122,7 +122,7 @@ React + Vite UI는 원래 팀 [Justick_front](https://github.com/Cha-nu/Justick_
 ### 한계
 
 - 예측은 과거 데이터로 학습한 실험 결과이며, 게이트는 holdout에서 직전 가격보다 나은지를 볼 뿐 미래 정확도를 보장하지 않습니다.
-- 학습은 매일 처음부터 다시 하며, 2025년의 EWC 지속학습은 재현하지 않았습니다.
+- 학습은 매일 처음부터 다시 하며, 2025년의 EWC 지속학습은 재현하지 않았습니다([이유](docs/decisions/0001-model-candidates.md)).
 - 백엔드는 FastAPI/SQLite로, 원래 Spring/MySQL과 다릅니다.
 
 ## 저장소 구조
