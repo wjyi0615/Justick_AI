@@ -3,5 +3,5 @@ pandas==2.2.3
 scikit-learn==1.6.1
 joblib==1.4.2
 # Exact Tree SHAP for the forecast explanations.
-shap==0.54.1
+shap==0.51.0  # last release that supports Python 3.11 (CI and the Docker image)
 pytest==8.3.5
