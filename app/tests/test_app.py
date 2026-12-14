@@ -77,3 +77,20 @@ def test_batch_skips_a_series_too_sparse_to_evaluate(tmp_path):
     with TestClient(create_app(tmp_path / "state" / "justick.db")) as client:
         assert client.get("/api/forecast/cabbage/SPECIAL").status_code == 200
         assert client.get("/api/forecast/cabbage/HIGH").status_code == 404
+
+def test_daily_series_reports_usual_intake_from_earlier_days(tmp_path):
+    path = tmp_path / "demo.db"
+    series, meta, forecast = bundle(date="2025-06-30")
+    days = pd.date_range("2025-06-01", "2025-06-30")
+    intakes = [100.0] * 29 + [10.0]
+    series = pd.DataFrame({"date": days, "avg_price": [1200] * 30, "intake": intakes})
+    publish(path, [(series, meta, forecast)])
+    with TestClient(create_app(path)) as client:
+        rows = client.get("/api/series/cabbage/HIGH?period=daily&limit=3").json()
+        # The median of up to 20 earlier days; the day itself is excluded.
+        assert [row["usual_intake"] for row in rows] == [100.0, 100.0, 100.0]
+        assert rows[-1]["intake"] == 10.0
+        first = client.get("/api/series/cabbage/HIGH?period=daily&limit=30").json()
+        assert [row["usual_intake"] for row in first[:5]] == [None] * 5
+        assert first[5]["usual_intake"] == 100.0
+        assert "usual_intake" not in client.get("/api/series/cabbage/HIGH?period=weekly").json()[0]
