@@ -2,7 +2,7 @@ import React from 'react';
 import { money, useRequest } from '../lib/api';
 import RequestState from './RequestState';
 
-const modelNames = { 'hist-gradient-boosting': 'HGB', xgboost: 'XGBoost', persistence: '직전 가격' };
+const modelNames = { 'hist-gradient-boosting': 'HGB', xgboost: 'XGBoost', dlinear: 'DLinear', lstm: 'LSTM', persistence: '직전 가격' };
 const reasons = {
   'first selection': '첫 선정',
   'champion kept': '기존 모델 유지',

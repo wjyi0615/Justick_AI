@@ -1,0 +1,4 @@
+-r requirements.txt
+# CPU-only build; the LSTM candidate is small and runs on GitHub-hosted runners.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.5.1+cpu

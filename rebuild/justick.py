@@ -26,6 +26,10 @@ CROPS = ("cabbage", "onion", "potato", "radish", "sweetpotato", "tomato")
 GRADES = ("HIGH", "SPECIAL")
 DATA_DIR = ROOT / "data" / "Data_250610"
 FEATURES = ["price", "intake", "lag1", "lag7", "mean3", "std7", "sin_year", "cos_year", "weekday"]
+# Sequence models (DLinear, LSTM) read the last WINDOW observed prices instead;
+# w0 is the origin's price, w27 the price 27 observations earlier.
+WINDOW = 28
+WINDOW_COLUMNS = [f"w{i}" for i in range(WINDOW)]
 SEED = 42
 
 
@@ -84,7 +88,9 @@ def make_features(series: pd.DataFrame) -> pd.DataFrame:
     phase = 2 * np.pi * (out["date"].dt.dayofyear - 1) / 365.25
     out["sin_year"], out["cos_year"] = np.sin(phase), np.cos(phase)
     out["weekday"] = out["date"].dt.dayofweek
-    return out.dropna(subset=FEATURES).reset_index(drop=True)
+    for i in range(WINDOW):
+        out[f"w{i}"] = out["price"].shift(i)
+    return out.dropna(subset=FEATURES + WINDOW_COLUMNS).reset_index(drop=True)
 
 
 def make_examples(series: pd.DataFrame, features: pd.DataFrame, horizon: int) -> pd.DataFrame:
@@ -129,14 +135,150 @@ def _xgboost() -> ForecastModel:
                         colsample_bytree=1.0, verbosity=0)
 
 
-MODELS = {"hist-gradient-boosting": _hist_gradient_boosting, "xgboost": _xgboost}
+def _windows(X: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
+    """Price windows oldest→newest, scaled to returns from the origin price, plus that price.
+
+    Scaling by the last price keeps the models comparable across crops and price levels
+    and lets them predict a relative change rather than a level.
+    """
+    w = X[WINDOW_COLUMNS].to_numpy(dtype=float)[:, ::-1]
+    last = w[:, -1]
+    return w / last[:, None] - 1.0, last
+
+
+class DLinear:
+    """DLinear (Zeng et al., 2023) for one horizon: the window is split into a moving-average
+    trend and the seasonal remainder, each mapped to the target by its own linear layer.
+
+    With one output the two linear layers are fitted jointly as a ridge regression on the
+    concatenated components, which is the same model without a training loop.
+    """
+
+    def __init__(self, kernel: int = 7, alpha: float = 1.0):
+        self.kernel, self.alpha = kernel, alpha
+
+    def _components(self, X):
+        z, last = _windows(X)
+        pad = self.kernel // 2
+        padded = np.pad(z, ((0, 0), (pad, self.kernel - 1 - pad)), mode="edge")
+        trend = np.lib.stride_tricks.sliding_window_view(padded, self.kernel, axis=1).mean(axis=2)
+        return np.hstack([trend, z - trend]), last
+
+    def fit(self, X, y):
+        from sklearn.linear_model import Ridge
+        features, last = self._components(X)
+        self.linear_ = Ridge(alpha=self.alpha).fit(features, np.asarray(y, dtype=float) / last - 1.0)
+        return self
+
+    def predict(self, X):
+        features, last = self._components(X)
+        return last * (1.0 + self.linear_.predict(features))
+
+    def get_params(self, deep: bool = True) -> dict:
+        return {"kernel": self.kernel, "alpha": self.alpha, "window": WINDOW}
+
+
+class LSTMForecaster:
+    """The 2025 service's network (2-layer LSTM, 64 hidden units, dropout 0.2, AdamW) for one
+    horizon, trained from scratch on each run. EWC continual updates are not reproduced; see
+    docs/decisions/0001-model-candidates.md.
+    """
+
+    def __init__(self, hidden: int = 64, layers: int = 2, dropout: float = 0.2, epochs: int = 30,
+                 lr: float = 1e-3, batch_size: int = 64):
+        self.hidden, self.layers, self.dropout = hidden, layers, dropout
+        self.epochs, self.lr, self.batch_size = epochs, lr, batch_size
+
+    def _net(self):
+        import torch.nn as nn
+
+        class Net(nn.Module):
+            def __init__(self, hidden, layers, dropout):
+                super().__init__()
+                self.lstm = nn.LSTM(1, hidden, layers, dropout=dropout, batch_first=True)
+                self.head = nn.Linear(hidden, 1)
+
+            def forward(self, x):
+                out, _ = self.lstm(x)
+                return self.head(out[:, -1]).squeeze(-1)
+
+        return Net(self.hidden, self.layers, self.dropout)
+
+    def fit(self, X, y):
+        torch = _torch()
+        torch.manual_seed(SEED)
+        z, last = _windows(X)
+        inputs = torch.tensor(z[..., None], dtype=torch.float32)
+        target = torch.tensor(np.asarray(y, dtype=float) / last - 1.0, dtype=torch.float32)
+        self.net_ = self._net()
+        optimizer = torch.optim.AdamW(self.net_.parameters(), lr=self.lr)
+        generator = torch.Generator().manual_seed(SEED)
+        self.net_.train()
+        for _ in range(self.epochs):
+            for batch in torch.randperm(len(inputs), generator=generator).split(self.batch_size):
+                optimizer.zero_grad()
+                loss = torch.nn.functional.mse_loss(self.net_(inputs[batch]), target[batch])
+                loss.backward()
+                optimizer.step()
+        self.net_.eval()
+        return self
+
+    def predict(self, X):
+        torch = _torch()
+        z, last = _windows(X)
+        with torch.no_grad():
+            change = self.net_(torch.tensor(z[..., None], dtype=torch.float32)).numpy()
+        return last * (1.0 + change.astype(float))
+
+    def get_params(self, deep: bool = True) -> dict:
+        return {"hidden": self.hidden, "layers": self.layers, "dropout": self.dropout, "epochs": self.epochs,
+                "lr": self.lr, "batch_size": self.batch_size, "window": WINDOW}
+
+    # The network class is built lazily (torch is optional), so pickle weights, not the module.
+    def __getstate__(self):
+        state = {k: v for k, v in self.__dict__.items() if k != "net_"}
+        if hasattr(self, "net_"):
+            state["weights_"] = {k: v.detach().numpy().copy() for k, v in self.net_.state_dict().items()}
+        return state
+
+    def __setstate__(self, state):
+        weights = state.pop("weights_", None)
+        self.__dict__.update(state)
+        if weights is not None:
+            torch = _torch()
+            self.net_ = self._net()
+            self.net_.load_state_dict({k: torch.from_numpy(v) for k, v in weights.items()})
+            self.net_.eval()
+
+
+def _torch():
+    try:
+        import torch
+    except ImportError as exc:
+        raise RuntimeError("Install rebuild/requirements-torch.txt for the LSTM") from exc
+    torch.set_num_threads(2)
+    torch.use_deterministic_algorithms(True)
+    return torch
+
+
+# Each candidate with the columns it reads; the gate compares them on the same holdout.
+MODELS = {
+    "hist-gradient-boosting": (_hist_gradient_boosting, FEATURES),
+    "xgboost": (_xgboost, FEATURES),
+    "dlinear": (DLinear, WINDOW_COLUMNS),
+    "lstm": (LSTMForecaster, WINDOW_COLUMNS),
+}
 MODEL_KEYS = tuple(MODELS)
 
 
 def model_factory(model_key: str) -> ForecastModel:
     if model_key not in MODELS:
         raise ValueError(f"Unknown model: {model_key}")
-    return MODELS[model_key]()
+    return MODELS[model_key][0]()
+
+
+def model_columns(model_key: str) -> list[str]:
+    return MODELS[model_key][1]
 
 
 def save_model(model: ForecastModel, path: Path) -> None:
@@ -159,7 +301,8 @@ def runtime_versions(model: ForecastModel) -> dict:
     versions = {"python": platform.python_version(), "numpy": np.__version__,
                 "pandas": pd.__version__, "sklearn": sklearn.__version__,
                 "joblib": joblib.__version__}
-    library = type(model).__module__.split(".")[0]
+    library = {"LSTMForecaster": "torch", "DLinear": "sklearn"}.get(type(model).__name__,
+                                                                  type(model).__module__.split(".")[0])
     versions[library] = importlib.import_module(library).__version__
     return versions
 
@@ -273,8 +416,9 @@ def run(crop: str, grade: str, source: Path, out: Path, holdout_days: int = 90,
     for h in horizons:
         samples = make_examples(series, features, h)
         train, test = split_examples(samples, cutoff)
-        model = model_factory(model_key).fit(train[FEATURES], train["actual"])
-        pred = np.maximum(0, model.predict(test[FEATURES]))
+        columns = model_columns(model_key)
+        model = model_factory(model_key).fit(train[columns], train["actual"])
+        pred = np.maximum(0, model.predict(test[columns]))
         evaluations.append({
             "horizon_days": h, "train_samples": len(train), "test_samples": len(test),
             "train_last_target": str(train["target_date"].max().date()),
@@ -286,9 +430,9 @@ def run(crop: str, grade: str, source: Path, out: Path, holdout_days: int = 90,
             horizon_days=h, prediction=pred, baseline=test["price"].to_numpy()))
         # Preserve holdout model separately from the final, refitted forecast model.
         save_model(model, run_dir / f"evaluation_h{h}.joblib")
-        final = model_factory(model_key).fit(samples[FEATURES], samples["actual"])
+        final = model_factory(model_key).fit(samples[columns], samples["actual"])
         save_model(final, run_dir / f"forecast_h{h}.joblib")
-        prediction = max(0.0, float(final.predict(features.iloc[[-1]][FEATURES])[0]))
+        prediction = max(0.0, float(final.predict(features.iloc[[-1]][columns])[0]))
         target = latest + pd.Timedelta(days=h)
         future.append({"year": target.year, "month": target.month, "day": target.day,
                        "avg_price": int(round(prediction)), "rate": grade, "horizon_days": h})
@@ -302,7 +446,7 @@ def run(crop: str, grade: str, source: Path, out: Path, holdout_days: int = 90,
         "training_code_sha256": sha256(Path(__file__)),
         "source_rows_for_grade": len(series), "first_date": str(series["date"].min().date()),
         "as_of": str(latest.date()), "cutoff": str(cutoff.date()), "holdout_days": holdout_days,
-        "horizons": list(horizons), "features": FEATURES, "seed": SEED,
+        "horizons": list(horizons), "features": model_columns(model_key), "seed": SEED,
         "model": type(estimator).__name__, "model_key": model_key, "model_params": params,
         "versions": versions,
         "evaluation": evaluations,
