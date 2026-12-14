@@ -87,6 +87,8 @@ def verify_browser(browser):
     # Each card ends with the 7-day forecast, or says it is withheld when persistence was published.
     expect(page.locator(".card-forecast")).to_have_count(6)
     expect(page.locator(".sparkline")).to_have_count(6)
+    for withheld in page.locator(".card-forecast:has(.withheld)").all():
+        expect(withheld.locator(".withheld-reason")).to_be_visible()
     assert page.evaluate("Array.from(document.images).every(img => img.complete && img.naturalWidth > 0)")
     page.evaluate("document.fonts.ready")
     page.screenshot(path=str(OUT / "dashboard-desktop.png"), full_page=True)
