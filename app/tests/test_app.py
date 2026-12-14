@@ -43,13 +43,20 @@ def test_real_data_batch(tmp_path):
         assert len(r.json()["evaluation"]) == 3
         assert len(r.json()["training_code_sha256"]) == 64
         assert r.json()["versions"]["python"]
-        # On this snapshot HGB's mean MAE ratio to persistence is 1.04, so persistence is published.
-        selection = r.json()["selection"]
-        assert selection["decision"] == "persistence" and selection["candidates"]["hist-gradient-boosting"] > 1
-        assert r.json()["model"] == "Persistence"
-        assert all(e["model"] == e["baseline"] for e in r.json()["evaluation"])
+        # Each horizon is decided on its own. Where HGB does not beat persistence, that
+        # horizon publishes persistence and reports persistence's own error.
+        horizons = r.json()["selection"]["horizons"]
+        assert set(horizons) == {"1", "7", "28"}
+        for h, choice in horizons.items():
+            evaluation = next(e for e in r.json()["evaluation"] if e["horizon_days"] == int(h))
+            beats = choice["candidates"]["hist-gradient-boosting"] < 1
+            assert choice["decision"] == ("hist-gradient-boosting" if beats else "persistence")
+            assert (evaluation["model"] == evaluation["baseline"]) == (not beats)
+        assert r.json()["model_key"] == "per-horizon"
         history = client.get("/api/series/cabbage/HIGH?period=daily&limit=1").json()
-        assert {f["price"] for f in r.json()["forecasts"]} == {history[-1]["price"]}
+        for f in r.json()["forecasts"]:
+            if horizons[str(f["horizon"])]["decision"] == "persistence":
+                assert f["price"] == history[-1]["price"]
         assert len(client.get("/api/series/cabbage/HIGH").json()) == 90
 
 

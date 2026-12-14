@@ -10,13 +10,20 @@ const reasons = {
   'no candidate beat persistence': '모든 후보가 직전 가격보다 부정확',
 };
 
+// One row per horizon: the gate decides 1, 7 and 28 days separately.
 function Selection({ selection }) {
-  if (!selection) return null;
-  const scores = Object.entries(selection.candidates).map(([key, score]) => `${modelNames[key] || key} ${score == null ? '—' : score.toFixed(3)}`).join(', ');
+  if (!selection?.horizons) return null;
+  const score = value => (value == null ? '—' : value.toFixed(3));
   return <>
-    <p>모델 선택: {modelNames[selection.decision] || selection.decision} · {reasons[selection.reason] || selection.reason}</p>
-    <p>후보 점수(직전 가격 대비 MAE 비율, 1보다 작아야 게시): {scores}</p>
-    {selection.decision === 'persistence' && <p>후보 모델이 직전 가격보다 정확하지 않아 마지막 관측 가격을 예측값으로 표시합니다.</p>}
+    <div className="table-wrap"><table><thead><tr><th>예측 기간</th><th>게시 모델</th><th>선택 이유</th><th>후보 점수 (직전 가격 대비 MAE 비율, 1 미만이어야 게시)</th></tr></thead>
+      <tbody>{Object.entries(selection.horizons).map(([horizon, choice]) => <tr key={horizon}>
+        <td>{horizon}일</td>
+        <td>{modelNames[choice.decision] || choice.decision}</td>
+        <td>{reasons[choice.reason] || choice.reason}</td>
+        <td>{Object.entries(choice.candidates).map(([key, value]) => `${modelNames[key] || key} ${score(value)}`).join(', ')}</td>
+      </tr>)}</tbody>
+    </table></div>
+    {Object.values(selection.horizons).some(choice => choice.decision === 'persistence') && <p>직전 가격으로 표시된 기간은 모든 후보 모델이 직전 가격보다 정확하지 않아 예측을 게시하지 않은 기간입니다.</p>}
   </>;
 }
 

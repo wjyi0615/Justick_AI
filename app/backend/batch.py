@@ -2,15 +2,14 @@
 import argparse
 import contextlib
 import json
-import math
 import os
 from pathlib import Path
 
 import pandas as pd
 
 from rebuild.justick import CROPS, DATA_DIR, GRADES, MODEL_KEYS, InsufficientData, load_series, run, sha256, source_csv
-from app.backend.promotion import (PERSISTENCE, choose, current_champion, persistence_bundle, record_champion,
-                                   registered_name, relative_mae)
+from app.backend.promotion import (PERSISTENCE, choose, combine, current_champion, horizon_ratio, record_champion,
+                                   registered_name)
 from app.backend.store import publish
 
 @contextlib.contextmanager
@@ -33,19 +32,14 @@ def batch_run(mlflow_uri, tags):
         yield mlflow.MlflowClient(), record
 
 
-def select(series, metas, champion):
-    """Metadata and forecast to publish for one series, with the selection recorded in metadata."""
-    scores = {key: relative_mae(meta) for key, meta in metas.items()}
-    decision, reason = choose(scores, champion)
-    if decision == PERSISTENCE:
-        meta, forecast = persistence_bundle(series, metas[min(scores, key=scores.get)])
-    else:
-        meta = metas[decision]
-        forecast = pd.read_csv(Path(meta["run_dir"]) / "forecast.csv")
-    meta = {**meta, "selection": {
-        "candidates": {key: round(score, 4) if math.isfinite(score) else None for key, score in scores.items()},
-        "decision": decision, "reason": reason, "previous_champion": champion}}
-    return meta, forecast
+def select(series, metas, champions):
+    """Metadata and forecast to publish for one series. Each horizon is chosen on its own
+    against persistence, keeping champions[horizon] unless clearly beaten."""
+    horizons = [e["horizon_days"] for e in next(iter(metas.values()))["evaluation"]]
+    decisions = {h: (*choose({key: horizon_ratio(meta, h) for key, meta in metas.items()}, champions.get(h)), champions.get(h))
+                 for h in horizons}
+    forecasts = {key: pd.read_csv(Path(meta["run_dir"]) / "forecast.csv") for key, meta in metas.items()}
+    return combine(series, metas, forecasts, decisions)
 
 
 def batch(source_dir, state_dir, crops=CROPS, grades=GRADES, as_of=None, mlflow_uri=None, mlflow_tags=None,
@@ -68,19 +62,20 @@ def batch(source_dir, state_dir, crops=CROPS, grades=GRADES, as_of=None, mlflow_
                 series = load_series(source, grade, as_of)
                 if any(sha256(source) != meta["dataset_sha256"] for meta in metas.values()):
                     raise RuntimeError("Source changed before publication")
-                name = registered_name(crop, grade)
-                champion = current_champion(client, name) if client else None
-                meta, forecast = select(series, metas, champion)
+                names = {e["horizon_days"]: registered_name(crop, grade, e["horizon_days"])
+                         for e in next(iter(metas.values()))["evaluation"]}
+                champions = {h: current_champion(client, name) if client else None for h, name in names.items()}
+                meta, forecast = select(series, metas, champions)
                 bundles.append((series, meta, forecast))
-                if meta["selection"]["decision"] != champion:
-                    changes.append((name, meta))
+                for h, name in names.items():
+                    if meta["selection"]["horizons"][str(h)]["decision"] != champions[h]:
+                        changes.append((name, meta, meta["selection"]["horizons"][str(h)]))
         if not bundles:
             raise InsufficientData("No series had enough data: " + "; ".join(skipped))
         publish(state_dir / "justick.db", bundles)
         record(len(bundles), skipped)
-        for name, meta in changes if client else ():
-            selection = meta["selection"]
-            record_champion(client, name, selection["decision"], meta.get("mlflow_run_id"), {
+        for name, meta, selection in changes if client else ():
+            record_champion(client, name, selection["decision"], selection["mlflow_run_id"], {
                 **tags, "as_of": meta["as_of"], "reason": selection["reason"],
                 "previous_champion": selection["previous_champion"] or "none",
                 "candidates": json.dumps(selection["candidates"], sort_keys=True)})
