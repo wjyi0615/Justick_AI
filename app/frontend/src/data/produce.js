@@ -10,7 +10,7 @@ export const produce = [
 ];
 
 export const grades = { high: '상', special: '특' };
-export const periods = { daily: '일', weekly: '주', monthly: '월' };
+export const periods = { daily: '일별', weekly: '주봉', monthly: '월봉' };
 export const detailPath = (item, grade = 'high') => `/detail/${item.key}/${hasGrade(item, grade) ? grade : 'special'}`;
 
 export function searchProduce(query) {

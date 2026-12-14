@@ -4,7 +4,7 @@ import { Card } from 'react-bootstrap';
 import { produce, grades, periods, detailPath } from '../data/produce';
 import { useRequest, change, isPreviousDay, money, number } from '../lib/api';
 import { PageWrapper, HeaderTitle, PeriodButtons, PeriodButton, GraphSection } from './DetailPageStyle';
-import PriceGraph from './PriceGraph';
+import StockChart, { RANGES } from './StockChart';
 import PriceTable from './PriceTable';
 import ExperimentPanel from './ExperimentPanel';
 import RequestState from './RequestState';
@@ -13,11 +13,12 @@ import { hasGrade, source } from '../data/source';
 function Detail({ item, grade }) {
   const navigate = useNavigate();
   const [period, setPeriod] = useState('daily');
-  const [metric, setMetric] = useState('price');
+  const [range, setRange] = useState('3m');
   const base = `${item.apiKey}/${grade.toUpperCase()}`;
   const recent = useRequest(`/api/series/${base}?period=daily&limit=2`);
   const series = useRequest(`/api/series/${base}?period=${period}&limit=${period === 'daily' ? 30 : period === 'weekly' ? 26 : 24}`);
   const forecast = useRequest(`/api/forecast/${base}`);
+  const history = useRequest(`/api/history/${base}`);
   const rows = recent.data || [];
   const latest = rows.at(-1);
   const cards = [
@@ -28,7 +29,7 @@ function Detail({ item, grade }) {
     <HeaderTitle as="h1"><span className="highlight">{item.name}({grades[grade]}) 거래 가격</span>{' '}<span className="normal">바로 보기</span></HeaderTitle>
     <div className="detail-grade"><label>등급 <select aria-label="등급" value={grade} onChange={e => navigate(detailPath(item, e.target.value))}>{Object.entries(grades).filter(([key]) => hasGrade(item, key)).map(([key, label]) => <option key={key} value={key}>{label} 등급</option>)}</select></label></div>
     <div className="detail-cards">
-      {cards.map(card => <Card as="button" type="button" key={card.key} className={`detail-card ${metric === card.key ? 'selected' : ''}`} aria-pressed={metric === card.key} onClick={() => { setMetric(card.key); setPeriod('daily'); }}>
+      {cards.map(card => <Card key={card.key} className={`detail-card ${card.key === 'price' ? 'selected' : ''}`}>
         <Card.Body>
           <Card.Title>{card.title}</Card.Title>
           <div className="detail-value">{recent.loading ? '조회 중' : card.value}</div>
@@ -43,11 +44,14 @@ function Detail({ item, grade }) {
     </div>
     {recent.error && <RequestState request={recent} />}
     <GraphSection>
-      <div className="period-row"><PeriodButtons aria-label="조회 기간">{Object.entries(periods).map(([key, label]) => <PeriodButton key={key} $active={period === key} aria-pressed={period === key} onClick={() => setPeriod(key)}>{label}</PeriodButton>)}</PeriodButtons></div>
+      <div className="period-row">
+        <PeriodButtons aria-label="차트 단위">{Object.entries(periods).map(([key, label]) => <PeriodButton key={key} $active={period === key} aria-pressed={period === key} onClick={() => setPeriod(key)}>{label}</PeriodButton>)}</PeriodButtons>
+        <PeriodButtons aria-label="조회 기간">{Object.entries(RANGES).map(([key, [label]]) => <PeriodButton key={key} $active={range === key} aria-pressed={range === key} onClick={() => setRange(key)}>{label}</PeriodButton>)}</PeriodButtons>
+      </div>
+        <RequestState request={history} empty={history.data?.date.length === 0} />
+        {history.data?.date.length > 0 && <StockChart history={history.data} forecast={forecast.data} period={period} range={range} />}
+        {forecast.error && <RequestState request={forecast} />}
         <RequestState request={series} empty={series.data?.length === 0} />
-        {series.data?.length > 0 && <PriceGraph rows={series.data} forecast={forecast.data} metric={metric} period={period} />}
-        <p className="chart-note">{metric === 'price' ? '주·월별 가격은 관측일 평균입니다. 예측가는 1·7·28일 후 값이며, 주·월 화면에서는 예측일이 속한 주·월에 표시하고 같은 주·월의 예측은 평균합니다.' : `주·월별 반입량은 관측값의 합계입니다. 단위: ${source.intakeUnit}.`}</p>
-        {metric === 'price' && forecast.error && <RequestState request={forecast} />}
         {series.data?.length > 0 && <PriceTable rows={series.data} forecast={forecast.data} period={period} />}
     </GraphSection>
     <p className="historical-note">{source.note(latest?.label || '관측일 확인 중')}</p>

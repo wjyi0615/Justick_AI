@@ -61,6 +61,18 @@ def create_app(db_path: Path):
             rows = db.execute(sql, (crop, grade, limit)).fetchall()
         return list(reversed([dict(row) for row in rows]))
 
+    # Every stored day for the stock-style chart, in columns to keep the static
+    # JSON small (~2,700 days since 2018). Weekly and monthly candles are built
+    # from these days in the browser.
+    @app.get("/api/history/{crop}/{grade}")
+    def history(crop: Crop, grade: Grade):
+        with closing(connect(db_path)) as db:
+            rows = db.execute("""SELECT date AS label,price,intake FROM prices
+                     WHERE crop=? AND grade=? ORDER BY date""", (crop, grade)).fetchall()
+        rows = with_usual_intake([dict(row) for row in rows])
+        return {"date": [row["label"] for row in rows], "price": [row["price"] for row in rows],
+                "intake": [row["intake"] for row in rows], "usual_intake": [row["usual_intake"] for row in rows]}
+
     @app.get("/api/forecast/{crop}/{grade}")
     def forecast(crop: Crop, grade: Grade):
         with closing(connect(db_path)) as db:

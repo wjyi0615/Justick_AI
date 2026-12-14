@@ -94,3 +94,24 @@ def test_daily_series_reports_usual_intake_from_earlier_days(tmp_path):
         assert [row["usual_intake"] for row in first[:5]] == [None] * 5
         assert first[5]["usual_intake"] == 100.0
         assert "usual_intake" not in client.get("/api/series/cabbage/HIGH?period=weekly").json()[0]
+
+
+def test_history_returns_every_day_in_columns(tmp_path):
+    from app.backend.export_static import export, static_path
+    path = tmp_path / "demo.db"
+    series, meta, forecast = bundle(date="2025-06-30")
+    days = pd.date_range("2025-06-01", "2025-06-30")
+    series = pd.DataFrame({"date": days, "avg_price": range(1000, 1030), "intake": [100.0] * 29 + [10.0]})
+    publish(path, [(series, meta, forecast)])
+    with TestClient(create_app(path)) as client:
+        history = client.get("/api/history/cabbage/HIGH").json()
+        assert history["date"][0] == "2025-06-01" and history["date"][-1] == "2025-06-30"
+        assert len(history["price"]) == len(history["intake"]) == len(history["usual_intake"]) == 30
+        assert history["price"][-1] == 1029 and history["intake"][-1] == 10.0
+        # Same thin-day baseline as /api/series, for the same day.
+        daily = client.get("/api/series/cabbage/HIGH?period=daily&limit=1").json()[0]
+        assert history["usual_intake"][-1] == daily["usual_intake"] == 100.0
+        assert client.get("/api/history/onion/SPECIAL").json() == {"date": [], "price": [], "intake": [], "usual_intake": []}
+    out = tmp_path / "site"
+    export(path, out)
+    assert (out / static_path("/api/history/cabbage/HIGH")).exists()
