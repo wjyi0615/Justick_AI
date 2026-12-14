@@ -42,8 +42,13 @@ export function isPreviousDay(rows) {
 export const THIN_RATIO = 0.5;
 export const isThin = row => Number.isFinite(row?.intake) && row.usual_intake > 0 && row.intake <= row.usual_intake * THIN_RATIO;
 
-// Each horizon is chosen on its own; persistence means the gate withheld a model forecast.
-export const horizonChoice = (forecast, horizon) => forecast?.selection?.horizons?.[String(horizon)];
+// Each horizon block (1–7, 14, 28 days) is chosen on its own; persistence means the gate
+// withheld a model forecast for that block.
+export const blockLabel = label => `${label.replace('-', '~')}일`;
+export const horizonChoice = (forecast, horizon) =>
+  Object.values(forecast?.selection?.blocks || {}).find(block => block.horizons.includes(Number(horizon)));
+export const withheldBlocks = forecast =>
+  Object.entries(forecast?.selection?.blocks || {}).filter(([, block]) => block.decision === 'persistence').map(([label]) => label);
 export const isWithheld = (forecast, horizon) => horizonChoice(forecast, horizon)?.decision === 'persistence';
 // Forecast points a model actually published (persistence horizons left out).
 export const publishedForecasts = forecast => (forecast?.forecasts || []).filter(point => !isWithheld(forecast, point.horizon));

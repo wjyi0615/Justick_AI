@@ -7,8 +7,9 @@ from pathlib import Path
 
 import pandas as pd
 
-from rebuild.justick import CROPS, DATA_DIR, GRADES, MODEL_KEYS, InsufficientData, load_series, run, sha256, source_csv
-from app.backend.promotion import (PERSISTENCE, choose, combine, current_champion, horizon_ratio, record_champion,
+from rebuild.justick import (CROPS, DATA_DIR, GRADES, MODEL_KEYS, InsufficientData, block_label, load_series, run,
+                             sha256, source_csv)
+from app.backend.promotion import (block_ratio, choose, combine, current_champion, record_champion,
                                    registered_name)
 from app.backend.store import publish
 
@@ -33,11 +34,14 @@ def batch_run(mlflow_uri, tags):
 
 
 def select(series, metas, champions):
-    """Metadata and forecast to publish for one series. Each horizon is chosen on its own
-    against persistence, keeping champions[horizon] unless clearly beaten."""
-    horizons = [e["horizon_days"] for e in next(iter(metas.values()))["evaluation"]]
-    decisions = {h: (*choose({key: horizon_ratio(meta, h) for key, meta in metas.items()}, champions.get(h)), champions.get(h))
-                 for h in horizons}
+    """Metadata and forecast to publish for one series. Each horizon block is chosen on its own
+    against persistence, keeping champions[block] unless clearly beaten."""
+    blocks = next(iter(metas.values()))["blocks"]
+    decisions = {}
+    for block in blocks:
+        label = block_label(block)
+        decision, reason = choose({key: block_ratio(meta, block) for key, meta in metas.items()}, champions.get(label))
+        decisions[label] = (decision, reason, champions.get(label))
     forecasts = {key: pd.read_csv(Path(meta["run_dir"]) / "forecast.csv") for key, meta in metas.items()}
     return combine(series, metas, forecasts, decisions)
 
@@ -62,14 +66,14 @@ def batch(source_dir, state_dir, crops=CROPS, grades=GRADES, as_of=None, mlflow_
                 series = load_series(source, grade, as_of)
                 if any(sha256(source) != meta["dataset_sha256"] for meta in metas.values()):
                     raise RuntimeError("Source changed before publication")
-                names = {e["horizon_days"]: registered_name(crop, grade, e["horizon_days"])
-                         for e in next(iter(metas.values()))["evaluation"]}
-                champions = {h: current_champion(client, name) if client else None for h, name in names.items()}
+                names = {block_label(b): registered_name(crop, grade, block_label(b))
+                         for b in next(iter(metas.values()))["blocks"]}
+                champions = {label: current_champion(client, name) if client else None for label, name in names.items()}
                 meta, forecast = select(series, metas, champions)
                 bundles.append((series, meta, forecast))
-                for h, name in names.items():
-                    if meta["selection"]["horizons"][str(h)]["decision"] != champions[h]:
-                        changes.append((name, meta, meta["selection"]["horizons"][str(h)]))
+                for label, name in names.items():
+                    if meta["selection"]["blocks"][label]["decision"] != champions[label]:
+                        changes.append((name, meta, meta["selection"]["blocks"][label]))
         if not bundles:
             raise InsufficientData("No series had enough data: " + "; ".join(skipped))
         publish(state_dir / "justick.db", bundles)

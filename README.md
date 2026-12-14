@@ -11,7 +11,7 @@
 ```mermaid
 flowchart LR
     API["공공데이터포털<br/>aT 정산정보 API"] -->|"매일 수집 · 재시도<br/>정정 거래 제외"| MD[("market-data 브랜치<br/>품목별 CSV")]
-    MD --> T["학습·평가<br/>HGB · XGBoost<br/>같은 holdout, 1·7·28일"]
+    MD --> T["학습·평가<br/>HGB · XGBoost · DLinear<br/>같은 holdout, 1~7·14·28일"]
     T --> G{"승격 게이트<br/>직전 가격보다 정확한가<br/>champion보다 2% 넘게 나은가"}
     T -->|"run · 지표 · 계보"| ML[("mlflow-data 브랜치<br/>MLflow SQLite")]
     G -->|"champion 별칭"| ML
@@ -22,7 +22,7 @@ flowchart LR
 | 단계 | 구현 |
 | --- | --- |
 | 수집 | [`app/ingest/kat_sale.py`](app/ingest/kat_sale.py): 가락시장(110001) 품목·일자별 정산 거래를 등급별 물량가중 평균가와 거래량(톤)으로 집계. 이미 받은 날짜는 건너뛰어 호출 한도에 걸려도 다음 실행이 이어 받음 |
-| 학습·평가 | [`rebuild/justick.py`](rebuild/justick.py): 시간순 holdout(최근 90일), 정확한 달력 날짜 기준 1·7·28일 예측, persistence 대비 MAE·RMSE·R². 모델은 `MODELS` 표 한 곳에 등록 |
+| 학습·평가 | [`rebuild/justick.py`](rebuild/justick.py): 시간순 holdout(최근 90일), 정확한 달력 날짜 기준 1~7일·14일·28일 예측(1~7일은 후보마다 모델 하나), persistence 대비 MAE·RMSE·R². 모델은 `MODELS` 표 한 곳에 등록 |
 | 승격 | [`app/backend/promotion.py`](app/backend/promotion.py): 점수 = 기간별 `모델 MAE ÷ 직전 가격 MAE` 평균. 1 이상이면 게시하지 않고, 모든 후보가 탈락하면 직전 가격을 그렇게 표시해 게시 |
 | 메타데이터 | 배치를 상위 run, 시리즈를 하위 run으로 MLflow에 기록. 데이터·코드 커밋, 실행 주소, 지표, 예측값, 라이브러리 버전. champion이 바뀔 때마다 레지스트리 버전 생성 |
 | 배포 | [`.github/workflows/daily-site.yml`](.github/workflows/daily-site.yml): 수집 → 학습 → 정적 빌드 → Pages. 어느 단계든 실패하면 배포하지 않아 이전 사이트 유지 |
@@ -88,7 +88,7 @@ python -m app.backend.batch --source-dir app-state/market \
 
 - 태그: `market_data_commit`, `code_commit`, `workflow_run`, `trigger`, `source`, `version.*`
 - 파라미터: 품목·등급, 모델 키와 하이퍼파라미터, 데이터·학습 코드 SHA-256, holdout 기준일
-- 지표: `h1`·`h7`·`h28`별 모델과 persistence의 MAE·RMSE·R², 학습·평가 표본 수, `forecast_h*`
+- 지표: 예측 기간(`h1`~`h7`, `h14`, `h28`)별 모델과 persistence의 MAE·RMSE·R², 학습·평가 표본 수, `forecast_h*`
 - 배치 run: 게시·건너뛴 시리즈 수와 이유. 학습이 실패한 배치도 기록
 - 레지스트리 `justick-{품목}-{등급}`: `champion` 별칭, 버전 태그에 선택 이유·이전 champion·후보 점수·학습 데이터 커밋
 
@@ -113,11 +113,11 @@ runs[runs["metrics.h7_model_mae"] < runs["metrics.h7_baseline_mae"]][["tags.crop
 
 ### 학습 파이프라인 (`rebuild/`)
 
-시간 순서 학습·평가 분리, 정확한 달력 날짜 기준 1·7·28일 예측, 데이터·코드 해시와 학습 조건 기록, 예측·검증 CSV와 HTML 보고서를 생성합니다. 매일 후보 모델은 HGB, XGBoost, DLinear이며, 예측 기간마다 직전 가격보다 정확한 후보만 게시합니다. LSTM(2025년 신경망 구성)도 같은 기준으로 비교해 봤지만, 이득에 비해 학습 시간이 20배 이상 늘어 매일 실행에서는 뺐습니다. 2025년의 EWC 지속학습과 4~6월 한정 학습은 재현하지 않았고, 이유는 [설계 결정 0001](docs/decisions/0001-model-candidates.md)에 있습니다. 실행법: [rebuild/README.md](rebuild/README.md)
+시간 순서 학습·평가 분리, 정확한 달력 날짜 기준 1~7일·14일·28일 예측, 데이터·코드 해시와 학습 조건 기록, 예측·검증 CSV와 HTML 보고서를 생성합니다. 매일 후보 모델은 HGB, XGBoost, DLinear이며, 1~7일·14일·28일 묶음마다 직전 가격보다 정확한 후보만 게시합니다. LSTM(2025년 신경망 구성)도 같은 기준으로 비교해 봤지만, 이득에 비해 학습 시간이 20배 이상 늘어 매일 실행에서는 뺐습니다. 2025년의 EWC 지속학습과 4~6월 한정 학습은 재현하지 않았고, 이유는 [설계 결정 0001](docs/decisions/0001-model-candidates.md)에 있습니다. 실행법: [rebuild/README.md](rebuild/README.md)
 
 ### 화면
 
-React + Vite UI는 원래 팀 [Justick_front](https://github.com/Cha-nu/Justick_front)의 레이아웃·이미지·폰트를 복원했습니다([복원 기록](docs/frontend-restoration.md)). 일·주·월 그래프에 1·7·28일 예측을 함께 표시하고, 주·월 화면에서는 예측일이 속한 주·월에 평균해 표시합니다. 소매가격·날씨는 연동하지 않았습니다.
+React + Vite UI는 원래 팀 [Justick_front](https://github.com/Cha-nu/Justick_front)의 레이아웃·이미지·폰트를 복원했습니다([복원 기록](docs/frontend-restoration.md)). 상세 화면은 기간 버튼·확대가 되는 주식 차트형(일별 평균가, 주봉·월봉, 반입량 막대)이며, 1~7일·14일·28일 예측과 과거 평균 오차 범위를 함께 표시합니다. 날씨는 Open-Meteo로 표시하고, 소매가격은 연동하지 않았습니다.
 
 ### 한계
 

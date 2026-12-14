@@ -49,15 +49,15 @@ def test_registry_records_a_champion_per_horizon_once_and_keeps_it_on_the_same_d
     from app.backend.api import create_app
     from fastapi.testclient import TestClient
     with TestClient(create_app(tmp_path / "state2" / "justick.db")) as api:
-        horizons = api.get("/api/forecast/cabbage/SPECIAL").json()["selection"]["horizons"]
-    for h in (1, 7, 28):
-        name = f"justick-cabbage-special-h{h}"
+        blocks = api.get("/api/forecast/cabbage/SPECIAL").json()["selection"]["blocks"]
+    for label in ("1-7", "14", "28"):
+        name = f"justick-cabbage-special-h{label}"
         versions = client.search_model_versions(f"name='{name}'")
         champion = client.get_model_version_by_alias(name, "champion")
         assert len(versions) == 1 and champion.version == versions[0].version
         assert champion.tags["trigger"] == "test1"
         assert champion.tags["reason"] in ("first selection", "no candidate beat persistence")
-        assert horizons[str(h)]["decision"] == champion.tags["model_key"]
-        assert horizons[str(h)]["previous_champion"] == champion.tags["model_key"]
+        assert blocks[label]["decision"] == champion.tags["model_key"]
+        assert blocks[label]["previous_champion"] == champion.tags["model_key"]
         if champion.tags["model_key"] != "persistence":
             assert champion.run_id

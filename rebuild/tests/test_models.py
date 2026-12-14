@@ -18,6 +18,7 @@ def test_model_contract_and_serialization(key, tmp_path):
     # Positive price windows: sequence models scale by the origin price.
     walk = 1000 + np.cumsum(rng.normal(size=(120, len(WINDOW_COLUMNS))), axis=1)
     X = X.join(pd.DataFrame(walk, columns=WINDOW_COLUMNS))
+    X["horizon"] = rng.integers(1, 8, size=len(X))
     y = pd.Series(1000 + X["price"] * 30 + (X["w0"] - 1000))
     X = X[model_columns(key)]
     model = model_factory(key).fit(X, y)
@@ -35,7 +36,7 @@ def test_comparison_on_historical_data(tmp_path):
     keys = tuple(k for k in MODEL_KEYS if k != "lstm")  # LSTM training is covered by its own test
     path = compare("cabbage", "HIGH", source_csv("cabbage"), tmp_path / "comparison", model_keys=keys)
     results = pd.read_csv(path / "comparison.csv")
-    assert len(results) == 3 * len(keys)
+    assert len(results) == 9 * len(keys)
     assert set(results.model_key) == set(keys)
     for _, group in results.groupby("horizon_days"):
         assert group.test_samples.nunique() == 1
@@ -76,3 +77,14 @@ def test_lstm_is_reproducible_with_the_fixed_seed():
     a = LSTMForecaster(epochs=3).fit(X, y).predict(X.iloc[:5])
     b = LSTMForecaster(epochs=3).fit(X, y).predict(X.iloc[:5])
     np.testing.assert_allclose(a, b)
+
+
+def test_sequence_models_fit_one_head_per_horizon():
+    from rebuild.justick import DLinear
+    rng = np.random.default_rng(3)
+    X = pd.DataFrame(1000 + np.cumsum(rng.normal(size=(200, len(WINDOW_COLUMNS))), axis=1), columns=WINDOW_COLUMNS)
+    X["horizon"] = np.repeat([1, 7], 100)
+    y = X["w0"] * np.where(X["horizon"] == 1, 1.0, 1.1)
+    model = DLinear(alpha=1e-6).fit(X, y)
+    assert set(model.heads_) == {1, 7}
+    np.testing.assert_allclose(model.predict(X), y, rtol=1e-3)

@@ -1,8 +1,9 @@
 """Pick the forecast to publish per series and horizon, and keep the choice in the MLflow registry.
 
-Each horizon (1, 7, 28 days) is decided on its own, as the 2025 service used a separate model
-per horizon. A candidate is publishable for a horizon only if it beats persistence (last
-observed price) there on the shared holdout. The current champion stays unless a challenger is
+Each horizon block (1–7, 14 and 28 days) is decided on its own, as the 2025 service used a
+separate model per horizon. A candidate is publishable for a block only if its mean error
+ratio to persistence (last observed price) over the block's horizons is below 1 on the shared
+holdout. The current champion stays unless a challenger is
 better by more than MARGIN.
 """
 from __future__ import annotations
@@ -21,6 +22,11 @@ def horizon_ratio(metadata: dict, horizon: int) -> float:
     return e["model"]["mae"] / e["baseline"]["mae"] if e["baseline"]["mae"] else math.inf
 
 
+def block_ratio(metadata: dict, block) -> float:
+    """Mean of horizon_ratio over a block's horizons."""
+    return sum(horizon_ratio(metadata, h) for h in block) / len(block)
+
+
 def choose(scores: dict[str, float], champion: str | None, margin: float = MARGIN) -> tuple[str, str]:
     eligible = {key: score for key, score in scores.items() if score < 1}
     if not eligible:
@@ -37,7 +43,8 @@ def persistence_bundle(series: pd.DataFrame, metadata: dict) -> tuple[dict, pd.D
     forecast = pd.DataFrame([
         {"year": d.year, "month": d.month, "day": d.day, "avg_price": int(round(latest["avg_price"])),
          "rate": metadata["grade"], "horizon_days": h}
-        for h in metadata["horizons"] for d in [latest["date"] + pd.Timedelta(days=h)]])
+        for h in metadata["horizons"] for d in [latest["date"] + pd.Timedelta(days=h)]
+        if d.dayofweek != 6])  # no Sunday auctions, as in the model forecasts
     evaluation = [{**e, "model": e["baseline"]} for e in metadata["evaluation"]]
     meta = {**metadata, "run_id": f"{metadata['run_id']}-persistence", "model": "Persistence",
             "model_key": PERSISTENCE, "model_params": {}, "evaluation": evaluation}
@@ -45,39 +52,42 @@ def persistence_bundle(series: pd.DataFrame, metadata: dict) -> tuple[dict, pd.D
 
 
 def combine(series: pd.DataFrame, metas: dict, forecasts: dict, decisions: dict) -> tuple[dict, pd.DataFrame]:
-    """One publishable bundle whose horizon h comes from decisions[h] = (model key, reason, previous champion).
+    """One publishable bundle where every horizon of block `label` comes from
+    decisions[label] = (model key, reason, previous champion).
 
     Shared fields (dataset hash, cutoff, versions) are the same for every candidate of a series.
-    A persistence horizon repeats the last observed price and reports persistence's own error.
+    A persistence block repeats the last observed price and reports persistence's own error.
     """
     base = next(iter(metas.values()))
+    blocks = {"-".join(map(str, (b[0], b[-1]))) if len(b) > 1 else str(b[0]): b for b in base["blocks"]}
     persisted_meta, persisted = persistence_bundle(series, base)
-    rows, evaluation, selection = [], [], {}
-    for horizon, (decision, reason, champion) in decisions.items():
-        if decision == PERSISTENCE:
-            rows.append(persisted[persisted["horizon_days"] == horizon])
-            evaluation.append(next(e for e in persisted_meta["evaluation"] if e["horizon_days"] == horizon))
-        else:
-            rows.append(forecasts[decision][forecasts[decision]["horizon_days"] == horizon])
-            evaluation.append(next(e for e in metas[decision]["evaluation"] if e["horizon_days"] == horizon))
-        scores = {key: horizon_ratio(meta, horizon) for key, meta in metas.items()}
-        selection[str(horizon)] = {
+    rows, evaluation, selection, horizon_models = [], [], {}, {}
+    for label, (decision, reason, champion) in decisions.items():
+        block = blocks[label]
+        chosen_rows = persisted if decision == PERSISTENCE else forecasts[decision]
+        chosen_eval = persisted_meta["evaluation"] if decision == PERSISTENCE else metas[decision]["evaluation"]
+        rows.append(chosen_rows[chosen_rows["horizon_days"].isin(block)])
+        evaluation += [e for e in chosen_eval if e["horizon_days"] in block]
+        horizon_models.update({str(h): decision for h in block})
+        scores = {key: block_ratio(meta, block) for key, meta in metas.items()}
+        selection[label] = {
+            "horizons": list(block),
             "candidates": {key: round(score, 4) if math.isfinite(score) else None for key, score in scores.items()},
             "decision": decision, "reason": reason, "previous_champion": champion,
             "mlflow_run_id": metas[decision].get("mlflow_run_id") if decision != PERSISTENCE else None}
     used = {d for d, _, _ in decisions.values()}
     names = {key: meta["model"] for key, meta in metas.items()} | {PERSISTENCE: "Persistence"}
-    meta = {**base, "run_id": f"{base['run_id']}-selected", "model_key": "per-horizon",
-            "model": " · ".join(f"{h}일 {names[d]}" for h, (d, _, _) in decisions.items()),
+    meta = {**base, "run_id": f"{base['run_id']}-selected", "model_key": "per-block",
+            "model": " · ".join(f"{label}일 {names[d]}" for label, (d, _, _) in decisions.items()),
             "model_params": {key: metas[key]["model_params"] for key in used if key != PERSISTENCE},
-            "horizon_models": {str(h): d for h, (d, _, _) in decisions.items()},
-            "evaluation": evaluation, "selection": {"horizons": selection}}
+            "horizon_models": horizon_models,
+            "evaluation": sorted(evaluation, key=lambda e: e["horizon_days"]), "selection": {"blocks": selection}}
     meta.pop("mlflow_run_id", None)
-    return meta, pd.concat(rows, ignore_index=True)
+    return meta, pd.concat(rows, ignore_index=True).sort_values("horizon_days", ignore_index=True)
 
 
-def registered_name(crop: str, grade: str, horizon: int) -> str:
-    return f"justick-{crop}-{grade.lower()}-h{horizon}"
+def registered_name(crop: str, grade: str, block: str) -> str:
+    return f"justick-{crop}-{grade.lower()}-h{block}"
 
 
 def current_champion(client, name: str) -> str | None:

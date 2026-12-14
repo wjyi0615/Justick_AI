@@ -3,7 +3,7 @@ import math
 import pandas as pd
 import pytest
 
-from app.backend.promotion import PERSISTENCE, choose, combine, horizon_ratio, persistence_bundle, registered_name
+from app.backend.promotion import PERSISTENCE, block_ratio, choose, combine, horizon_ratio, persistence_bundle, registered_name
 
 
 def test_no_candidate_beating_persistence_publishes_persistence():
@@ -35,31 +35,43 @@ def test_persistence_bundle_repeats_the_last_price_at_calendar_horizons():
 
 
 def _meta(run_id, maes, base=100):
-    return {"run_id": run_id, "grade": "HIGH", "horizons": [1, 7], "model": run_id.upper(), "model_key": run_id,
-            "model_params": {"depth": 3}, "mlflow_run_id": f"ml-{run_id}",
-            "evaluation": [{"horizon_days": h, "model": {"mae": m}, "baseline": {"mae": base}} for h, m in zip((1, 7), maes)]}
+    horizons = [1, 2, 14]
+    return {"run_id": run_id, "grade": "HIGH", "horizons": horizons, "blocks": [[1, 2], [14]],
+            "model": run_id.upper(), "model_key": run_id, "model_params": {"depth": 3}, "mlflow_run_id": f"ml-{run_id}",
+            "evaluation": [{"horizon_days": h, "model": {"mae": m}, "baseline": {"mae": base}} for h, m in zip(horizons, maes)]}
 
 
-def test_horizon_ratio_is_model_mae_over_persistence_for_that_horizon():
-    assert horizon_ratio(_meta("hgb", [90, 120]), 7) == pytest.approx(1.2)
-    assert math.isinf(horizon_ratio(_meta("hgb", [90, 120], base=0), 1))
+def test_horizon_and_block_ratios():
+    meta = _meta("hgb", [90, 110, 120])
+    assert horizon_ratio(meta, 14) == pytest.approx(1.2)
+    assert block_ratio(meta, [1, 2]) == pytest.approx(1.0)
+    assert math.isinf(horizon_ratio(_meta("hgb", [90, 120, 1], base=0), 1))
 
 
-def test_combine_publishes_each_horizon_from_its_own_choice():
+def test_combine_publishes_each_block_from_its_own_choice():
+    # 2026-12-10 is a Thursday; +1, +2 and +14 days are Fri, Sat and Thu.
     series = pd.DataFrame({"date": pd.to_datetime(["2026-12-10"]), "avg_price": [150.0]})
-    metas = {"hgb": _meta("hgb", [90, 120]), "xgb": _meta("xgb", [95, 80])}
-    forecasts = {"hgb": pd.DataFrame({"year": [2026, 2026], "month": [12, 12], "day": [11, 17], "avg_price": [151, 160], "horizon_days": [1, 7]}),
-                 "xgb": pd.DataFrame({"year": [2026, 2026], "month": [12, 12], "day": [11, 17], "avg_price": [152, 170], "horizon_days": [1, 7]})}
-    decisions = {1: ("hgb", "first selection", None), 7: (PERSISTENCE, "no candidate beat persistence", None)}
+    metas = {"hgb": _meta("hgb", [90, 95, 120]), "xgb": _meta("xgb", [95, 99, 80])}
+    def rows(prices):
+        return pd.DataFrame({"year": 2026, "month": 12, "day": [11, 12, 24], "avg_price": prices, "horizon_days": [1, 2, 14]})
+    forecasts = {"hgb": rows([151, 152, 160]), "xgb": rows([153, 154, 170])}
+    decisions = {"1-2": ("hgb", "first selection", None), "14": (PERSISTENCE, "no candidate beat persistence", None)}
     meta, forecast = combine(series, metas, forecasts, decisions)
-    assert forecast.set_index("horizon_days")["avg_price"].to_dict() == {1: 151, 7: 150}
-    assert meta["horizon_models"] == {"1": "hgb", "7": PERSISTENCE}
+    assert forecast.set_index("horizon_days")["avg_price"].to_dict() == {1: 151, 2: 152, 14: 150}
+    assert meta["horizon_models"] == {"1": "hgb", "2": "hgb", "14": PERSISTENCE}
     by_h = {e["horizon_days"]: e for e in meta["evaluation"]}
-    assert by_h[1]["model"] == {"mae": 90} and by_h[7]["model"] == by_h[7]["baseline"]
-    assert meta["selection"]["horizons"]["7"]["candidates"] == {"hgb": 1.2, "xgb": 0.8}
-    assert meta["selection"]["horizons"]["1"]["mlflow_run_id"] == "ml-hgb"
+    assert by_h[2]["model"] == {"mae": 95} and by_h[14]["model"] == by_h[14]["baseline"]
+    blocks = meta["selection"]["blocks"]
+    assert blocks["1-2"]["horizons"] == [1, 2] and blocks["1-2"]["mlflow_run_id"] == "ml-hgb"
+    assert blocks["14"]["candidates"] == {"hgb": 1.2, "xgb": 0.8}
     assert meta["run_id"] != metas["hgb"]["run_id"]
 
 
-def test_registry_names_are_per_horizon():
-    assert registered_name("cabbage", "SPECIAL", 7) == "justick-cabbage-special-h7"
+def test_persistence_skips_sunday_targets():
+    series = pd.DataFrame({"date": pd.to_datetime(["2026-12-12"]), "avg_price": [100.0]})  # Saturday
+    _, forecast = persistence_bundle(series, {**_meta("hgb", [1, 1, 1]), "horizons": [1, 2]})
+    assert forecast["horizon_days"].tolist() == [2]
+
+
+def test_registry_names_are_per_block():
+    assert registered_name("cabbage", "SPECIAL", "1-7") == "justick-cabbage-special-h1-7"
