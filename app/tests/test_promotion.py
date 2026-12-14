@@ -52,6 +52,7 @@ def test_combine_publishes_each_block_from_its_own_choice():
     # 2026-12-10 is a Thursday; +1, +2 and +14 days are Fri, Sat and Thu.
     series = pd.DataFrame({"date": pd.to_datetime(["2026-12-10"]), "avg_price": [150.0]})
     metas = {"hgb": _meta("hgb", [90, 95, 120]), "xgb": _meta("xgb", [95, 99, 80])}
+    metas["hgb"]["explanations"] = {"1": {"base": 140}, "2": {"base": 141}, "14": {"base": 142}}
     def rows(prices):
         return pd.DataFrame({"year": 2026, "month": 12, "day": [11, 12, 24], "avg_price": prices, "horizon_days": [1, 2, 14]})
     forecasts = {"hgb": rows([151, 152, 160]), "xgb": rows([153, 154, 170])}
@@ -65,6 +66,8 @@ def test_combine_publishes_each_block_from_its_own_choice():
     assert blocks["1-2"]["horizons"] == [1, 2] and blocks["1-2"]["mlflow_run_id"] == "ml-hgb"
     assert blocks["14"]["candidates"] == {"hgb": 1.2, "xgb": 0.8}
     assert meta["run_id"] != metas["hgb"]["run_id"]
+    # Explanations follow the published model; a persistence block has none.
+    assert meta["explanations"] == {"1": {"base": 140}, "2": {"base": 141}}
 
 
 def test_persistence_skips_sunday_targets():
