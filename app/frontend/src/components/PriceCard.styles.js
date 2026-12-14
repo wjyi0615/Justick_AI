@@ -7,8 +7,10 @@ export const CardWrapper = styled.div`
   align-items: center;
   padding: 16px;
   border-radius: 16px;                 // 둥근 테두리
-  width: 192px;
-  height: 150px;
+  min-width: 0;
+  min-height: 150px;
+  /* Two narrow columns on phones: stack the change under the price. */
+  @media (max-width: 600px) { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 8px; min-height: 0; padding: 12px; }
   border: 1px solid #ccc;             // 연한 테두리
   transition: box-shadow 0.3s;
   background-color: white;
@@ -41,6 +43,8 @@ export const ItemUnit = styled.div`
 // 오늘 가격 (강조된 파란색)
 export const ItemPrice = styled.div`
   font-size: 20px;
+  white-space: nowrap;
+  @media (max-width: 600px) { font-size: 18px; }
   font-weight: bold;
   color: black; // 파란색 강조
 `;
@@ -52,6 +56,7 @@ export const PriceDiffBox = styled.div`
   align-items: flex-end;
   text-align: right;
   gap: 4px;
+  @media (max-width: 600px) { flex-direction: row; flex-wrap: wrap; align-items: center; text-align: left; gap: 6px; }
 `;
 
 // "전일대비" 라벨

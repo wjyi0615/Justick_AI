@@ -1,15 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faCloud } from '@fortawesome/free-solid-svg-icons';
 import { produce, extraProduce, grades, detailPath } from '../data/produce';
 import { asset, getJSON } from '../lib/api';
 import PriceCard from './PriceCard';
 import SearchForm from './SearchForm';
+import WeatherBox from './WeatherBox';
 import {
   MainPageWrapper, IntroSection, IntroTitle1, IntroTitle2, CategoryWrapper,
   CategoryCircle, CategoryText, CardSectionWithWeather, CardWrapperBox,
-  TitleRow, Title, PriceDate, ScrollContainer, CardGrid, WeatherTopBox, WeatherBottomBox,
+  TitleRow, Title, PriceDate, CardGrid, WeatherBottomBox,
 } from './MainPage.styles';
 
 export default function MainPage() {
@@ -49,18 +48,13 @@ export default function MainPage() {
           {dates.length > 0 && <PriceDate>기준일({dates.length === 1 ? dates[0].replaceAll('-', '.') : '품목별 상이'})</PriceDate>}
         </TitleRow>
         {failed && <div className="market-error" role="alert">일부 가격을 불러오지 못했습니다. <button onClick={() => setAttempt(n => n + 1)}>다시 시도</button></div>}
-        <ScrollContainer aria-label="농산물 가격 목록" tabIndex={0}>
-          <CardGrid>
-            {produce.map((item, index) => <PriceCard key={item.key} item={item} grade={grade} rows={results?.[index].value} error={results?.[index].status === 'rejected'} loading={!results} />)}
-            {extraProduce.map(name => <PriceCard key={name} item={{ name }} extra />)}
-          </CardGrid>
-        </ScrollContainer>
+        <CardGrid aria-label="농산물 가격 목록">
+          {produce.map((item, index) => <PriceCard key={item.key} item={item} grade={grade} rows={results?.[index].value} error={results?.[index].status === 'rejected'} loading={!results} />)}
+          {extraProduce.map(name => <PriceCard key={name} item={{ name }} extra />)}
+        </CardGrid>
       </CardWrapperBox>
       <div className="side-boxes">
-        <WeatherTopBox>
-          <FontAwesomeIcon icon={faCloud} size="4x" style={{ color: '#a0aec0' }} className="weather-icon" />
-          <div className="weather-text"><strong>날씨 정보</strong><div>서울: —℃</div><div>습도: —%</div><div>풍속: —m/s</div><small>실시간 날씨 미연동</small></div>
-        </WeatherTopBox>
+        <WeatherBox />
         <WeatherBottomBox as="a" href="https://temp.garak.co.kr/price/OZViewer.do?R010680=10&R010690=10&R010700=10" target="_blank" rel="noopener noreferrer">
           <div className="bottom-text-box"><div className="bottom-title">실시간 경매 결과</div><div className="bottom-subtitle">오늘의 실시간 경매 결과를<br /> 바로 확인해보세요</div></div>
           <img src={asset('icons/경매.png')} alt="경매 아이콘" width="160" height="160" />
