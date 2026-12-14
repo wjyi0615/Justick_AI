@@ -1,12 +1,10 @@
-# nongsan-forecast | 딱대
+# Justick AI | 딱대
 
 **가락시장 농산물 도매가격 예측 서비스: 공공 API 일일 수집 → 학습·평가 → 승격 게이트 → 자동 배포**
 
-사이트: **https://wjyi0615.github.io/nongsan-forecast/** (매일 06:31·12:31 KST 예약 갱신, GitHub 사정으로 몇 시간 늦어질 수 있음)
+사이트: **https://wjyi0615.github.io/Justick_AI/** (매일 06:31·12:31 KST 갱신)
 
 2025년 중앙대학교 캡스톤디자인(2) 3인 팀 프로젝트에서 AI 모듈을 맡았고, 2026년에 서비스를 혼자 다시 구성했습니다. 서버 없이 GitHub Actions와 Pages만으로 매일 가락시장 정산 데이터를 받아 배추·양파·감자·무·고구마·토마토의 등급별 가격을 학습하고, 단순 기준선(직전 가격)보다 정확한 모델의 예측만 게시합니다.
-
-저장소 이름은 2026-12에 `Justick_AI`에서 `nongsan-forecast`로 바꿨습니다. 예전 GitHub 주소는 이곳으로 연결되지만, 예전 사이트 주소(`/Justick_AI/`)는 연결되지 않습니다.
 
 ## 구조
 
@@ -29,7 +27,7 @@ flowchart LR
 | 메타데이터 | 배치를 상위 run, 시리즈를 하위 run으로 MLflow에 기록. 데이터·코드 커밋, 실행 주소, 지표, 예측값, 라이브러리 버전. champion이 바뀔 때마다 레지스트리 버전 생성 |
 | 배포 | [`.github/workflows/daily-site.yml`](.github/workflows/daily-site.yml): 수집 → 학습 → 정적 빌드 → Pages. 어느 단계든 실패하면 배포하지 않아 이전 사이트 유지 |
 
-## 수치 (2026-12-12 [실행 48812490184](https://github.com/wjyi0615/nongsan-forecast/actions/runs/48812490184) 기준)
+## 수치 (2026-12-12 [실행 48812490184](https://github.com/wjyi0615/Justick_AI/actions/runs/48812490184) 기준)
 
 | 항목 | 값 |
 | --- | --- |
@@ -44,13 +42,13 @@ flowchart LR
 
 | 문제 | 근거 | 해결 |
 | --- | --- | --- |
-| 원본 크롤러가 Selenium으로 대시보드를 클릭해 엑셀을 받음 | 날짜 번호·고정 대기 시간 하드코딩 | 공식 정산정보 API로 교체 ([#9](https://github.com/wjyi0615/nongsan-forecast/pull/9)) |
-| 정기 실행이 최근 7일만 받아 공백 있는 데이터로 배포될 뻔함 | 2018–2021 백필 직후 발견 | 저장된 마지막 날짜부터 이어 받기, 실패 시 배포 중단 ([#11](https://github.com/wjyi0615/nongsan-forecast/pull/11)) |
-| API 응답 타임아웃 한 번에 하루 파이프라인 중단 | 수천 건 백필 도중 `httpx.ReadTimeout` | 전송 오류·5xx 재시도 ([#12](https://github.com/wjyi0615/nongsan-forecast/pull/12)) |
-| 정산 정정 거래 때문에 평균가가 음수 | 감자 상 2021-04-03, 무 상 2018-02-24 | 금액·물량 0 이하 거래 제외, 해당 일자 재수집 ([#13](https://github.com/wjyi0615/nongsan-forecast/pull/13)) |
-| 희소한 등급 하나 때문에 전체 게시 실패 | 양파 상 최근 90일 거래 2일 | 평가 불가 시리즈만 건너뛰고 나머지 게시 ([#14](https://github.com/wjyi0615/nongsan-forecast/pull/14), [#17](https://github.com/wjyi0615/nongsan-forecast/pull/17)) |
-| GitHub 예약 실행 누락 | 2026-12-11 06:31 실행 기록 없음 | 하루 두 번 실행, 이미 받은 날짜는 건너뜀 ([#15](https://github.com/wjyi0615/nongsan-forecast/pull/15)) |
-| 매일 새로 학습한 모델을 무조건 게시 | 도입 당시 7일 예측이 직전 가격보다 나은 시리즈 11개 중 6개 | 승격 게이트와 MLflow 레지스트리 ([#18](https://github.com/wjyi0615/nongsan-forecast/pull/18), [#19](https://github.com/wjyi0615/nongsan-forecast/pull/19)) |
+| 원본 크롤러가 Selenium으로 대시보드를 클릭해 엑셀을 받음 | 날짜 번호·고정 대기 시간 하드코딩 | 공식 정산정보 API로 교체 ([#9](https://github.com/wjyi0615/Justick_AI/pull/9)) |
+| 정기 실행이 최근 7일만 받아 공백 있는 데이터로 배포될 뻔함 | 2018–2021 백필 직후 발견 | 저장된 마지막 날짜부터 이어 받기, 실패 시 배포 중단 ([#11](https://github.com/wjyi0615/Justick_AI/pull/11)) |
+| API 응답 타임아웃 한 번에 하루 파이프라인 중단 | 수천 건 백필 도중 `httpx.ReadTimeout` | 전송 오류·5xx 재시도 ([#12](https://github.com/wjyi0615/Justick_AI/pull/12)) |
+| 정산 정정 거래 때문에 평균가가 음수 | 감자 상 2021-04-03, 무 상 2018-02-24 | 금액·물량 0 이하 거래 제외, 해당 일자 재수집 ([#13](https://github.com/wjyi0615/Justick_AI/pull/13)) |
+| 희소한 등급 하나 때문에 전체 게시 실패 | 양파 상 최근 90일 거래 2일 | 평가 불가 시리즈만 건너뛰고 나머지 게시 ([#14](https://github.com/wjyi0615/Justick_AI/pull/14), [#17](https://github.com/wjyi0615/Justick_AI/pull/17)) |
+| GitHub 예약 실행 누락 | 2026-12-11 06:31 실행 기록 없음 | 하루 두 번 실행, 이미 받은 날짜는 건너뜀 ([#15](https://github.com/wjyi0615/Justick_AI/pull/15)) |
+| 매일 새로 학습한 모델을 무조건 게시 | 도입 당시 7일 예측이 직전 가격보다 나은 시리즈 11개 중 6개 | 승격 게이트와 MLflow 레지스트리 ([#18](https://github.com/wjyi0615/Justick_AI/pull/18), [#19](https://github.com/wjyi0615/Justick_AI/pull/19)) |
 
 ## 실행
 
@@ -130,7 +128,7 @@ React + Vite UI는 원래 팀 [Justick_front](https://github.com/Cha-nu/Justick_
 ## 저장소 구조
 
 ```text
-nongsan-forecast/
+Justick_AI/
 ├── app/
 │   ├── ingest/           # 공공 API 수집
 │   ├── backend/          # 배치, 승격 게이트, API, 정적 내보내기, SQLite
@@ -151,7 +149,7 @@ nongsan-forecast/
 
 | 구성 요소 | 저장소 |
 | --- | --- |
-| AI 연구 및 모델 | [Justick_AI](https://github.com/wjyi0615/nongsan-forecast) (현재 이 저장소, 2026-12 이름 변경) |
+| AI 연구 및 모델 | [Justick_AI](https://github.com/wjyi0615/Justick_AI) |
 | 데이터 수집 · 예측 실행 · 업로드 | [Justick_system](https://github.com/Cha-nu/Justick_system) |
 | 프론트엔드 | [Justick_front](https://github.com/Cha-nu/Justick_front/) |
 | 배포 및 스케줄러 설정 | [Justick_server](https://github.com/Cha-nu/Justick_server) |
