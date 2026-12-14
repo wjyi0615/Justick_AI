@@ -1,6 +1,7 @@
 """Read-only API for the independently rebuilt Justick demo."""
 import json
 import os
+import statistics
 from contextlib import closing
 from pathlib import Path
 from typing import Literal
@@ -12,6 +13,19 @@ from app.backend.store import connect, initialize
 Crop = Literal["cabbage", "onion", "potato", "radish", "sweetpotato", "tomato"]
 Grade = Literal["HIGH", "SPECIAL"]
 Period = Literal["daily", "weekly", "monthly"]
+
+# A day's intake is compared with the median of the observations before it,
+# so a thin trading day (holiday eve, Saturday) can be flagged without a model.
+USUAL_WINDOW = 20
+USUAL_MIN = 5
+
+
+def with_usual_intake(rows: list[dict]) -> list[dict]:
+    for index, row in enumerate(rows):
+        earlier = [r["intake"] for r in rows[max(0, index - USUAL_WINDOW):index] if r["intake"] is not None]
+        row["usual_intake"] = statistics.median(earlier) if len(earlier) >= USUAL_MIN else None
+    return rows
+
 
 def create_app(db_path: Path):
     initialize(db_path)
@@ -35,8 +49,10 @@ def create_app(db_path: Path):
                limit: int = Query(90, ge=1, le=365)):
         with closing(connect(db_path)) as db:
             if period == "daily":
-                sql = """SELECT date AS label,price,intake FROM prices
-                         WHERE crop=? AND grade=? ORDER BY date DESC LIMIT ?"""
+                rows = db.execute("""SELECT date AS label,price,intake FROM prices
+                         WHERE crop=? AND grade=? ORDER BY date DESC LIMIT ?""",
+                                  (crop, grade, limit + USUAL_WINDOW)).fetchall()
+                return with_usual_intake([dict(row) for row in reversed(rows)])[-limit:]
             else:
                 key = "strftime('%Y-%W',date)" if period == "weekly" else "strftime('%Y-%m',date)"
                 sql = f"""SELECT {key} AS label,AVG(price) AS price,SUM(intake) AS intake

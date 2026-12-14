@@ -4,6 +4,9 @@ import { label } from './PriceGraph';
 import { source } from '../data/source';
 
 const FIRST_ROWS = 10;
+// Half the usual intake or less: prices on such days often jump on thin trading.
+const THIN_RATIO = 0.5;
+const isThin = row => Number.isFinite(row.intake) && row.usual_intake > 0 && row.intake <= row.usual_intake * THIN_RATIO;
 const unitName = { daily: '일자', weekly: '주', monthly: '월' };
 
 // Newest first, each row compared with the observation before it.
@@ -26,10 +29,11 @@ export default function PriceTable({ rows, forecast, period }) {
           <th scope="row">{label(row.label, period)}</th>
           <td>{money(row.price)}</td>
           <td style={{ color: row.delta?.color || '#777' }}>{row.delta ? `${row.delta.gap > 0 ? '▲ ' : row.delta.gap < 0 ? '▼ ' : ''}${number(Math.abs(row.delta.gap))}${row.delta.percent == null ? '' : ` (${Math.abs(row.delta.percent).toFixed(1)}%)`}` : '—'}</td>
-          <td>{number(row.intake)}</td>
+          <td>{number(row.intake)}{isThin(row) && <span className="badge-thin" title={`평소(직전 관측 최대 20일의 중앙값) ${number(row.usual_intake)}톤`}>거래 적음 · 평소의 {Math.round(row.intake / row.usual_intake * 100)}%</span>}</td>
         </tr>)}
       </tbody>
     </table>
+    {shown.some(isThin) && <p className="table-note">거래 적음: 반입량이 평소(직전 관측 최대 20일의 중앙값)의 절반 이하인 날입니다. 이런 날은 적은 거래로 가격이 크게 움직이기 쉽습니다.</p>}
     {observed.length > FIRST_ROWS && <button type="button" className="table-more" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? '접기' : `더 보기 (${observed.length}개)`}</button>}
   </section>;
 }
