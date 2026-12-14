@@ -102,7 +102,9 @@ def verify_browser(browser):
     expect(page.get_by_role("button", name="3개월", exact=True)).to_have_attribute("aria-pressed", "true")
     expect(page.get_by_role("link", name="Charting by TradingView", exact=False)).to_have_count(1)
     table = page.get_by_role("region", name="일자별 가격")
-    expect(table.get_by_text("1일 후 예측", exact=True)).to_be_visible()
+    # On the snapshot, onion special publishes a model for 7 and 28 days and persistence for 1 day.
+    expect(table.get_by_text("7일 후 예측", exact=True)).to_be_visible()
+    expect(table.get_by_text("1일 후 예측", exact=True)).to_have_count(0)
     assert table.locator("tbody tr:not(.forecast-row)").count() == 10
     table.get_by_role("button", name="더 보기", exact=False).click()
     assert table.locator("tbody tr:not(.forecast-row)").count() > 10

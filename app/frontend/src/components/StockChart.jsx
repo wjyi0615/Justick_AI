@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createChart, LineSeries, CandlestickSeries, HistogramSeries, AreaSeries } from 'lightweight-charts';
-import { isThin, number } from '../lib/api';
+import { isThin, isWithheld, number, publishedForecasts } from '../lib/api';
 import { bucketStart, candles } from '../lib/candles';
 
 const UP = '#dc2626', DOWN = '#2563eb', PRICE = '#2563eb', FORECAST = '#f97316';
@@ -28,9 +28,9 @@ const addDays = (date, days) => new Date(Date.parse(`${date}T00:00:00Z`) + days 
 // Forecast points with the model's mean absolute error from its holdout
 // evaluation, so the chart shows how far off it has typically been.
 function forecastPoints(forecast) {
-  if (!forecast || forecast.selection?.decision === 'persistence') return [];
+  if (!forecast) return [];
   const error = Object.fromEntries((forecast.evaluation || []).map(row => [row.horizon_days, row.model?.mae]));
-  return (forecast.forecasts || []).map(point => ({ ...point, mae: error[point.horizon] }));
+  return publishedForecasts(forecast).map(point => ({ ...point, mae: error[point.horizon] }));
 }
 
 export default function StockChart({ history, forecast, period, range }) {
@@ -40,7 +40,7 @@ export default function StockChart({ history, forecast, period, range }) {
     .filter(row => Number.isFinite(row.value)), [history]);
   const bars = useMemo(() => (period === 'daily' ? null : candles(history, period)), [history, period]);
   const points = forecastPoints(forecast);
-  const withheld = forecast?.selection?.decision === 'persistence';
+  const withheld = (forecast?.forecasts || []).map(point => point.horizon).filter(horizon => isWithheld(forecast, horizon));
 
   useEffect(() => {
     if (!box.current || daily.length === 0) return undefined;
@@ -116,7 +116,7 @@ export default function StockChart({ history, forecast, period, range }) {
         : <> 시 {number(shown.row.open)} 고 {number(shown.row.high)} 저 {number(shown.row.low)} 종 {number(shown.row.close)} · 반입량 {number(shown.row.intake)}톤</>)}
       {shown.forecast && <> <span style={{ color: FORECAST }}>{shown.forecast.horizon}일 후 예측 {number(shown.forecast.price)}원{Number.isFinite(shown.forecast.mae) && ` · 과거 평균 오차 ±${number(Math.round(shown.forecast.mae))}원`}</span></>}
     </div>
-    {withheld && <div className="stock-withheld">7일 예측 보류 · 최근 평가에서 예측이 직전 가격보다 부정확했어요</div>}
+    {withheld.length > 0 && <div className="stock-withheld">{withheld.join('·')}일 예측 보류 · 최근 평가에서 예측이 직전 가격보다 부정확했어요</div>}
     <div ref={box} className="stock-canvas" role="figure" aria-label={`가격 차트 (${period === 'daily' ? '일별 평균가' : period === 'weekly' ? '주봉' : '월봉'}), 아래는 반입량`} />
     <p className="chart-note">
       {period === 'daily'

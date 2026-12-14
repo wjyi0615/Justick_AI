@@ -83,7 +83,8 @@ def create_app(db_path: Path):
             rows = db.execute("SELECT horizon,date,price FROM forecasts WHERE run_id=? ORDER BY horizon", (active["id"],)).fetchall()
         meta = json.loads(active["metadata"])
         return {"run_id": active["id"], "as_of": active["as_of"],
-                "model": meta["model"], "dataset_sha256": meta["dataset_sha256"],
+                "model": meta["model"], "model_key": meta.get("model_key"),
+                "horizon_models": meta.get("horizon_models"), "dataset_sha256": meta["dataset_sha256"],
                 "training_code_sha256": meta.get("training_code_sha256"),
                 "git": meta.get("git"), "model_params": meta.get("model_params"),
                 "versions": meta.get("versions"), "cutoff": meta.get("cutoff"),

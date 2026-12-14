@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { change, isThin, money, number } from '../lib/api';
+import { change, isThin, money, number, publishedForecasts } from '../lib/api';
 import { label } from './PriceGraph';
 import { source } from '../data/source';
 
@@ -11,7 +11,7 @@ export default function PriceTable({ rows, forecast, period }) {
   const [expanded, setExpanded] = useState(false);
   const observed = rows.map((row, index) => ({ ...row, delta: change(row.price, rows[index - 1]?.price) })).reverse();
   const shown = expanded ? observed : observed.slice(0, FIRST_ROWS);
-  const predictions = period === 'daily' ? [...(forecast?.forecasts || [])].reverse() : [];
+  const predictions = period === 'daily' ? [...publishedForecasts(forecast)].reverse() : [];
   const priceName = period === 'daily' ? '도매가격' : '평균 도매가격';
   return <section className="price-table" aria-label={`${unitName[period]}별 가격`}>
     <h2>{unitName[period]}별 가격</h2>

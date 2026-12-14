@@ -42,14 +42,20 @@ export function isPreviousDay(rows) {
 export const THIN_RATIO = 0.5;
 export const isThin = row => Number.isFinite(row?.intake) && row.usual_intake > 0 && row.intake <= row.usual_intake * THIN_RATIO;
 
-// The 7-day forecast is shown only when the promotion gate published a model;
-// when persistence was published, the card says the forecast is withheld.
+// Each horizon is chosen on its own; persistence means the gate withheld a model forecast.
+export const horizonChoice = (forecast, horizon) => forecast?.selection?.horizons?.[String(horizon)];
+export const isWithheld = (forecast, horizon) => horizonChoice(forecast, horizon)?.decision === 'persistence';
+// Forecast points a model actually published (persistence horizons left out).
+export const publishedForecasts = forecast => (forecast?.forecasts || []).filter(point => !isWithheld(forecast, point.horizon));
+
+// The 7-day forecast is shown only when the promotion gate published a model for
+// that horizon; when persistence was published, the card says it is withheld.
 // When the latest day traded thin (5 t against a usual ~800 t), its price is
 // mostly noise, so the change is measured from the observation before it.
 // Only one day is skipped: a run of thin days is a real supply drop, not noise.
 export function weekAhead(forecast, rows = []) {
   if (!forecast) return null;
-  if (forecast.selection?.decision === 'persistence') return { withheld: true };
+  if (isWithheld(forecast, 7)) return { withheld: true };
   const point = forecast.forecasts?.find(item => item.horizon === 7);
   if (!point) return null;
   const reference = isThin(rows.at(-1)) && rows.length > 1 ? rows.at(-2) : rows.at(-1);
