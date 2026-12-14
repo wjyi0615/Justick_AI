@@ -4,18 +4,22 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from rebuild.justick import (FEATURES, MODEL_KEYS, load_model, model_factory, source_csv,
-                             model_parameters, save_model)
+from rebuild.justick import (FEATURES, MODEL_KEYS, WINDOW_COLUMNS, load_model, model_columns, model_factory,
+                             source_csv, model_parameters, save_model)
 from rebuild.compare import compare
 
 
 @pytest.mark.parametrize("key", MODEL_KEYS)
 def test_model_contract_and_serialization(key, tmp_path):
-    if key == "xgboost":
-        pytest.importorskip("xgboost")
+    if key in ("xgboost", "lstm"):
+        pytest.importorskip({"xgboost": "xgboost", "lstm": "torch"}[key])
     rng = np.random.default_rng(42)
     X = pd.DataFrame(rng.normal(size=(120, len(FEATURES))), columns=FEATURES)
-    y = pd.Series(1000 + X["price"] * 30)
+    # Positive price windows: sequence models scale by the origin price.
+    walk = 1000 + np.cumsum(rng.normal(size=(120, len(WINDOW_COLUMNS))), axis=1)
+    X = X.join(pd.DataFrame(walk, columns=WINDOW_COLUMNS))
+    y = pd.Series(1000 + X["price"] * 30 + (X["w0"] - 1000))
+    X = X[model_columns(key)]
     model = model_factory(key).fit(X, y)
     before = model.predict(X.iloc[-8:])
     assert np.isfinite(before).all()
@@ -28,10 +32,11 @@ def test_model_contract_and_serialization(key, tmp_path):
 
 def test_comparison_on_historical_data(tmp_path):
     pytest.importorskip("xgboost")
-    path = compare("cabbage", "HIGH", source_csv("cabbage"), tmp_path / "comparison")
+    keys = tuple(k for k in MODEL_KEYS if k != "lstm")  # LSTM training is covered by its own test
+    path = compare("cabbage", "HIGH", source_csv("cabbage"), tmp_path / "comparison", model_keys=keys)
     results = pd.read_csv(path / "comparison.csv")
-    assert len(results) == 6
-    assert set(results.model_key) == set(MODEL_KEYS)
+    assert len(results) == 3 * len(keys)
+    assert set(results.model_key) == set(keys)
     for _, group in results.groupby("horizon_days"):
         assert group.test_samples.nunique() == 1
         assert group.baseline_mae.nunique() == 1
@@ -48,3 +53,26 @@ def test_comparison_on_historical_data(tmp_path):
 def test_unknown_model():
     with pytest.raises(ValueError, match="Unknown model"):
         model_factory("unknown")
+
+
+def test_dlinear_learns_a_linear_trend():
+    from rebuild.justick import DLinear
+    rng = np.random.default_rng(0)
+    start = rng.uniform(900, 1100, size=300)
+    slope = rng.uniform(-5, 5, size=300)
+    steps = np.arange(len(WINDOW_COLUMNS))  # w0 newest, w27 oldest
+    X = pd.DataFrame(start[:, None] + slope[:, None] * (len(steps) - 1 - steps), columns=WINDOW_COLUMNS)
+    y = X["w0"] + slope * 7  # continue the trend 7 steps
+    model = DLinear(alpha=1e-3).fit(X.iloc[:250], y.iloc[:250])
+    np.testing.assert_allclose(model.predict(X.iloc[250:]), y.iloc[250:], rtol=0.01)
+
+
+def test_lstm_is_reproducible_with_the_fixed_seed():
+    pytest.importorskip("torch")
+    from rebuild.justick import LSTMForecaster
+    rng = np.random.default_rng(1)
+    X = pd.DataFrame(1000 + np.cumsum(rng.normal(size=(80, len(WINDOW_COLUMNS))), axis=1), columns=WINDOW_COLUMNS)
+    y = X["w0"] * 1.01
+    a = LSTMForecaster(epochs=3).fit(X, y).predict(X.iloc[:5])
+    b = LSTMForecaster(epochs=3).fit(X, y).predict(X.iloc[:5])
+    np.testing.assert_allclose(a, b)
