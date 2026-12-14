@@ -9,7 +9,6 @@ export const produce = [
   { name: '토마토', key: 'tomato', apiKey: 'tomato', unit: '5kg' },
 ];
 
-export const extraProduce = ['당근', '호박', '파', '브로콜리'];
 export const grades = { high: '상', special: '특' };
 export const periods = { daily: '일', weekly: '주', monthly: '월' };
 export const detailPath = (item, grade = 'high') => `/detail/${item.key}/${hasGrade(item, grade) ? grade : 'special'}`;

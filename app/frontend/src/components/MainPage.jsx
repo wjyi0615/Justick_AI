@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { produce, extraProduce, grades, detailPath } from '../data/produce';
+import { produce, grades, detailPath } from '../data/produce';
+import { hasGrade } from '../data/source';
 import { asset, getJSON } from '../lib/api';
 import PriceCard from './PriceCard';
 import SearchForm from './SearchForm';
@@ -33,7 +34,7 @@ export default function MainPage() {
       <SearchForm />
       <CategoryWrapper aria-label="농산물 품목">
         {produce.map(item => <CategoryCircle as={Link} to={detailPath(item, grade)} key={item.key}>
-          <img src={asset(`icons/${item.name}컬.png`)} alt="" width="100" height="100" style={{ marginBottom: '8px' }} />
+          <img src={asset(`icons/${item.name}컬.png`)} alt="" width="64" height="64" className="category-icon" style={{ marginBottom: '4px' }} />
           <CategoryText>{item.name}</CategoryText>
         </CategoryCircle>)}
       </CategoryWrapper>
@@ -49,8 +50,8 @@ export default function MainPage() {
         </TitleRow>
         {failed && <div className="market-error" role="alert">일부 가격을 불러오지 못했습니다. <button onClick={() => setAttempt(n => n + 1)}>다시 시도</button></div>}
         <CardGrid aria-label="농산물 가격 목록">
-          {produce.map((item, index) => <PriceCard key={item.key} item={item} grade={grade} rows={results?.[index].value} error={results?.[index].status === 'rejected'} loading={!results} />)}
-          {extraProduce.map(name => <PriceCard key={name} item={{ name }} extra />)}
+          {/* A grade a crop barely trades in (onion HIGH on katSale) is left out rather than shown empty. */}
+          {produce.map((item, index) => hasGrade(item, grade) && <PriceCard key={item.key} item={item} grade={grade} rows={results?.[index].value} error={results?.[index].status === 'rejected'} loading={!results} />)}
         </CardGrid>
       </CardWrapperBox>
       <div className="side-boxes">
