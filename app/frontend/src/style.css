@@ -39,8 +39,13 @@ input:focus-visible { outline: 2px solid #2db400; outline-offset: 3px; }
 .detail-change { font-size: 13px; font-weight: bold; margin-top: 8px; min-height: 20px; }
 .detail-source { font-size: 13px; font-weight: 500; margin-top: 10px; }
 .detail-date { font-size: 12px; color: #888; }
-.period-row { display: flex; justify-content: flex-end; padding-right: 24px; margin-bottom: 12px; }
+.period-row { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 0 24px; margin-bottom: 12px; }
 .price-chart { width: 100%; max-width: 1440px; height: 250px; margin: 0 auto; }
+.stock-chart { width: 100%; max-width: 1440px; margin: 0 auto; position: relative; }
+.stock-canvas { width: 100%; height: 380px; }
+.stock-legend { min-height: 24px; font-size: 13px; color: #444; margin: 0 4px 6px; font-variant-numeric: tabular-nums; }
+.stock-legend .card-thin { margin-left: 6px; }
+.stock-withheld { display: inline-block; margin: 0 4px 6px; font-size: 12px; color: #666; background: #f5f5f5; border-radius: 6px; padding: 2px 8px; }
 .empty-chart { height: 250px; display: grid; place-items: center; color: #666; }
 .chart-note, .historical-note { font-size: 12px; color: #666; text-align: center; margin: 12px auto; padding: 0 10px; }
 .price-table { max-width: 720px; margin: 28px auto 0; padding: 0 10px; }
@@ -75,7 +80,8 @@ footer a { text-decoration: underline; }
 @media (max-width: 900px) {
   .market-grade { font-size: 24px; }
   .detail-grade { margin-top: -30px; }
-  .period-row { padding-right: 0; }
+  .period-row { padding: 0; }
+  .stock-canvas { height: 320px; }
 }
 @media (max-width: 600px) {
   .category-icon { width: 48px; height: 48px; }

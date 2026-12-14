@@ -8,18 +8,16 @@ export const PageWrapper = styled.div`
 // '일 / 월 / 연' 버튼들을 감싸는 컨테이너
 export const PeriodButtons = styled.div`
   display: flex;
-  justify-content: flex-end;
-  margin: 40px 0 0 0;
-  padding-right: 260px;
-  @media (max-width: 1100px) { padding-right: 20px; }
-  gap: 10px;
+  margin: 24px 0 0 0;
+  gap: 6px;
   height: 40px;
 `;
 
 
 // 각각의 '일 / 월 / 연' 버튼 스타일
 export const PeriodButton = styled.button`
-  padding: 8px 16px;
+  padding: 6px 12px;
+  font-size: 14px;
   border-radius: 8px;
   background-color: ${({ $active }) => ($active ? '#4287f5' : '#e0e0e0')}; // 활성화된 버튼은 파란색
   color: ${({ $active }) => ($active ? 'white' : 'black')};
