@@ -1,4 +1,4 @@
-# Development status — 2026-12-12
+# Development status — 2026-12-15
 
 ## Verified baseline
 
@@ -40,25 +40,48 @@ All merged by squash, pinned to the PR head, after the 6 checks (test, compare, 
 | [#18](https://github.com/wjyi0615/Justick_AI/pull/18) | `46af763` | MLflow tracking (SQLite on `mlflow-data`) |
 | [#19](https://github.com/wjyi0615/Justick_AI/pull/19) | `bbafc2a` | Promotion gate and registry `champion` alias |
 
-Latest verified deploy: [run 48812490184](https://github.com/wjyi0615/Justick_AI/actions/runs/48812490184) at `fe6f2ee` (2022–2024 backfill), site https://wjyi0615.github.io/Justick_AI/
+## Site, model selection and explanations — merged
 
-- 11 of 12 series published; onion/HIGH skipped (2 trading days in the latest 90 days).
-- h7: in 8 of 11 series at least one candidate has lower MAE than persistence (6 of 11 before the backfill).
-- Champions: XGBoost 6 (cabbage H, potato H/S, radish H/S, sweet potato H), HGB 2 (cabbage S, onion S), persistence 3 (sweet potato S, tomato H/S). The backfill promoted only cabbage H (score 1.050 → 0.947); other changes stayed within the 2% margin or above 1.
-- Training samples (h1) grew from about 1,410 to 2,170 for most series. Scores improved for potato S (0.946 → 0.844) and onion S (0.986 → 0.821), and worsened for radish S (0.867 → 0.946) and both tomato grades.
-- Batch with two candidates: about 27 s locally. `mlflow.db` 1.2–1.4 MB; a simulated 30 days of runs grew `.git` by about 1.8 MB.
-- Local tests: 26 passed.
+Same merge rule as above (squash, pinned to the PR head, all checks passed).
+
+| PR | Commit | Change |
+| --- | --- | --- |
+| [#20](https://github.com/wjyi0615/Justick_AI/pull/20) | `fe6f2ee` | README leads with the live pipeline, numbers and operating fixes |
+| [#21](https://github.com/wjyi0615/Justick_AI/pull/21) | `091d4ef` | Numbers after the 2022–2024 backfill |
+| [#22](https://github.com/wjyi0615/Justick_AI/pull/22), [#23](https://github.com/wjyi0615/Justick_AI/pull/23) | `8d5da28`, `642bbab` | Repository renamed to `nongsan-forecast` and back; links restored |
+| [#24](https://github.com/wjyi0615/Justick_AI/pull/24) | `f887415` | Daily/weekly/monthly price table under the chart |
+| [#25](https://github.com/wjyi0615/Justick_AI/pull/25) | `3ba3b46` | Thin trading days flagged (intake ≤ 50% of the usual) |
+| [#26](https://github.com/wjyi0615/Justick_AI/pull/26) | `94c1cd6` | Live weather (Open-Meteo) and wrapping price cards |
+| [#27](https://github.com/wjyi0615/Justick_AI/pull/27) | `b640ca2` | Prices on the first screen; placeholders removed |
+| [#28](https://github.com/wjyi0615/Justick_AI/pull/28) | `6fd64e7` | 7-day forecast and 30-day sparkline on the home cards |
+| [#29](https://github.com/wjyi0615/Justick_AI/pull/29) | `20f92a6` | Visible reason when a card's forecast is withheld |
+| [#30](https://github.com/wjyi0615/Justick_AI/pull/30) | `10ecb9e` | Logo inside a slim header bar |
+| [#31](https://github.com/wjyi0615/Justick_AI/pull/31) | `cbe8cff` | Stock-style chart (Lightweight Charts): ranges, candles, intake pane, forecast fan; `/api/history` |
+| [#32](https://github.com/wjyi0615/Justick_AI/pull/32) | `dbb196a` | Published model chosen per horizon |
+| [#33](https://github.com/wjyi0615/Justick_AI/pull/33) | `51925da` | DLinear and LSTM candidates through the same gate |
+| [#34](https://github.com/wjyi0615/Justick_AI/pull/34) | `1ac290e` | [Decision 0001](decisions/0001-model-candidates.md): candidates, EWC and the April–June window not reproduced |
+| [#35](https://github.com/wjyi0615/Justick_AI/pull/35) | `47ae223` | LSTM kept out of the daily run (training about 30 s → 11 min) |
+| [#36](https://github.com/wjyi0615/Justick_AI/pull/36) | `5ce0ae6` | Horizons 1–7, 14 and 28 days, gated per block (1–7, 14, 28) |
+| [#37](https://github.com/wjyi0615/Justick_AI/pull/37) | `a1fe986` | Forecast explanations by input group (tree SHAP, exact DLinear terms) |
+
+Latest verified deploy: [run 49361472462](https://github.com/wjyi0615/Justick_AI/actions/runs/49361472462) at `a1fe986`, site https://wjyi0615.github.io/Justick_AI/
+
+- 11 of 12 series published; onion/HIGH skipped (1 test sample in the latest 90 days).
+- 33 blocks (11 series × 1–7, 14, 28). Registry champions: XGBoost 11, HGB 8, DLinear 6, persistence 8.
+- Training and evaluation with three candidates: about 25 s in Actions ("Train and publish" step).
+- `mlflow.db` is about 13 MB (2.7 MB gzipped); the `mlflow-data` branch pack is about 4 MB after 23 commits.
+- Registry names are `justick-{crop}-{grade}-h{1-7|14|28}`. The earlier `justick-{crop}-{grade}`, `-h1` and `-h7` names are kept as history and no longer updated.
 
 ## Data state
 
-`market-data` holds 2018-01-03 to 2026-12-10 without gaps. 2022–2024 adds 909–916 rows per series, except radish HIGH (671) and onion HIGH (327). Onion HIGH is still skipped: its latest 90 days have no test samples. katSale values differ from the 2025 NongNet snapshot in `data/Data_250610`, so the two sources are not mixed.
+`market-data` holds 2018-01-03 to 2026-12-14 without gaps. Onion HIGH is sparse and skipped; radish HIGH has fewer trading days than the other series. katSale values differ from the 2025 NongNet snapshot in `data/Data_250610`, so the two sources are not mixed.
 
 ## Next steps
 
-- Scheduled runs are unreliable: 12/11 had one run at 20:02 KST (no 06:31 run), and no scheduled run had started on 12/12 by 19:30 KST. Consider an external trigger.
-- A PyTorch sequence model as a third candidate through the same gate.
-- Alerts on failed runs and stale data; run and promotion history on the site.
-- Start each new branch from updated main; merge only after all CI checks pass.
-- Main protection still requires owner settings (connector administration returned 403).
+- Performance monitoring: log every published and candidate forecast, join with actual prices, and show live error against persistence next to the holdout numbers. Holdout predictions per date are not stored yet; only summary metrics are.
+- Walk-forward backtests to make the gate less sensitive to one 90-day window.
+- Alerts on failed runs and stale data.
+- Scheduled runs often start hours late; manual dispatch is still used.
+- Watch `mlflow.db` growth; it is committed twice a day.
 
 Known limits: no original Spring/MySQL deployment; daily retraining from scratch, no EWC; no original checkpoint reproduction. Model files are not stored; registry versions point to a model configuration plus the recorded data and code commits.

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { change, isThin, money, number, publishedForecasts } from '../lib/api';
-import { label } from './PriceGraph';
+import { label } from '../lib/period';
 import { source } from '../data/source';
 
 const FIRST_ROWS = 10;
