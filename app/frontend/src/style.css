@@ -70,6 +70,7 @@ footer a { text-decoration: underline; }
   .period-row { padding-right: 0; }
 }
 @media (max-width: 600px) {
+  .category-icon { width: 48px; height: 48px; }
   .price-table th, .price-table td { padding: 7px 4px; font-size: 12px; }
   .badge-forecast { display: block; margin-left: 0; }
   .nav-search { max-width: none; padding: 12px 0; }

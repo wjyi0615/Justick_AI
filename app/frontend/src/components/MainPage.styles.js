@@ -10,8 +10,9 @@ export const MainPageWrapper = styled.div`
 `;
 
 export const IntroSection = styled.div`
-  margin-top: 44px;
-  margin-bottom: 100px;
+  margin-top: 16px;
+  margin-bottom: 24px;
+  @media (max-width: 600px) { margin-top: 44px; margin-bottom: 12px; }
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -69,7 +70,7 @@ export const CategoryWrapper = styled.div`
   display: flex;
   justify-content: flex-start;
   gap: 24px;
-  margin-top: 24px;
+  margin-top: 16px;
   flex-wrap: nowrap;
   overflow-x: auto;
   padding: 8px 16px;
@@ -87,9 +88,10 @@ export const CategoryWrapper = styled.div`
 `;
 
 export const CategoryCircle = styled.div`
-  width: 130px;
-  flex: 0 0 130px;
-  height: 130px;
+  width: 96px;
+  flex: 0 0 96px;
+  height: 96px;
+  @media (max-width: 600px) { width: 72px; flex-basis: 72px; height: 72px; }
   border-radius: 50%;
   background-color: white;
   display: flex;
@@ -120,7 +122,7 @@ export const CardSectionWithWeather = styled.div`
   justify-content: center;
   align-items: stretch;
   gap: 24px;
-  margin-top: 110px;
+  margin-top: 16px;
   flex-wrap: wrap;
 `;
 
