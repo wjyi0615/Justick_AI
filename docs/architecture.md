@@ -26,11 +26,11 @@ flowchart TD
 ### Boundaries
 
 - `app/ingest/kat_sale.py`: Garak (110001) settlements per crop and day, retries transport errors and 5xx, excludes correction trades, aggregates kg trades per grade, merges into CSV and resumes from stored days.
-- `rebuild/justick.py`: feature/target construction, fixed-model holdout, final refit, run metadata, optional MLflow logging. `MODELS` maps model keys to builders.
+- `rebuild/justick.py`: feature/target construction for horizons 1–7, 14 and 28 (no Sunday targets), fixed-model holdout, final refit, run metadata, optional MLflow logging. `MODELS` maps model keys to builders. `explain()` splits each forecast into input groups (tree SHAP for HGB/XGBoost, exact linear terms for DLinear).
 - `app/backend/batch.py`: trains every candidate per series, skips series with `InsufficientData`, publishes all selections in one transaction, then updates the registry for changed champions.
-- `app/backend/promotion.py`: relative-MAE score, selection with a 2% champion margin, persistence forecast, registry helpers.
+- `app/backend/promotion.py`: relative-MAE score per block (1–7, 14, 28), selection with a 2% champion margin, persistence forecast, combining the chosen blocks into one forecast, registry helpers.
 - `app/backend/store.py`: prices, runs, forecasts and active pointer; rejects replacing a newer snapshot.
-- `app/backend/api.py`: history aggregates, active forecast with selection, run history; no model execution per request.
+- `app/backend/api.py`: history aggregates with the usual intake, daily history for the chart (`/api/history`), active forecast with selection and explanations, run history; no model execution per request.
 - `app/backend/export_static.py`: writes each response the frontend requests, through the FastAPI app, for the static site.
 - `app/frontend/`: React site; `VITE_STATIC` reads exported JSON, `VITE_DATA_SOURCE` selects source labels.
 

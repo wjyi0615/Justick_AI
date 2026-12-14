@@ -1,4 +1,4 @@
-import { periodKey } from '../components/PriceGraph';
+import { periodKey } from './period';
 
 // Weekly and monthly candles from daily average prices: open is the first
 // trading day's average, close the last, high and low the extremes. These
