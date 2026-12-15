@@ -2,3 +2,5 @@
 fastapi==0.115.12
 uvicorn==0.34.2
 httpx==0.28.1
+# 0.87+ needs python-dateutil 4, which MLflow's graphene does not accept.
+holidays==0.86

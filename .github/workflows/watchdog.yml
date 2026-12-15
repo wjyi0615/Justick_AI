@@ -1,0 +1,31 @@
+name: Watchdog
+# Raises an alert issue when no daily run has succeeded for a while; GitHub sometimes
+# delays or drops scheduled runs, and then the daily workflow cannot report it itself.
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+  issues: write
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install httpx==0.28.1
+      - name: Hours since the last successful daily run
+        id: last
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          last=$(gh run list -R "$GITHUB_REPOSITORY" -w daily-site.yml --status success -L 1 --json updatedAt --jq '.[0].updatedAt // empty')
+          python -c "import sys, datetime as d; t = sys.argv[1]; print(f'hours={(d.datetime.now(d.timezone.utc) - d.datetime.fromisoformat(t)).total_seconds() / 3600 if t else 9999:.1f}')" "$last" >> "$GITHUB_OUTPUT"
+      - name: Open, update or close the alert issue
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python -m app.backend.alerts --hours-since-success "${{ steps.last.outputs.hours }}"

@@ -26,7 +26,9 @@ flowchart LR
 | 승격 | [`app/backend/promotion.py`](app/backend/promotion.py): 점수 = 기간별 `모델 MAE ÷ 직전 가격 MAE` 평균. 선정 구간과 최근 60일 모두 1 미만이어야 게시하고, 모든 후보가 탈락하면 직전 가격을 그렇게 표시해 게시 |
 | 메타데이터 | 배치를 상위 run, 시리즈를 하위 run으로 MLflow에 기록. 데이터·코드 커밋, 실행 주소, 지표, 데이터 품질, 라이브러리 버전. champion이 바뀔 때마다 레지스트리 버전 생성. 예측값은 예측 기록에 두고 각 행이 MLflow run을 가리킴 |
 | 실적 모니터링 | [`app/backend/monitoring.py`](app/backend/monitoring.py): 매일 모든 후보와 직전 가격의 예측을 `forecast-log` 브랜치에 쌓고, 대상일 가격이 들어오면 채점. 게시 모델의 최근 60일 과거 재현과 따로 보여 줌 |
-| 배포 | [`.github/workflows/daily-site.yml`](.github/workflows/daily-site.yml): 수집 → 학습 → 정적 빌드 → Pages. 어느 단계든 실패하면 배포하지 않아 이전 사이트 유지 |
+| 배포 | [`.github/workflows/daily-site.yml`](.github/workflows/daily-site.yml): 수집 → 학습 → 정적 빌드 → Pages. 수집이 실패하면 저장된 데이터로 계속하고, 학습이나 빌드가 실패하면 배포하지 않아 이전 사이트 유지 |
+| 알림 | [`app/backend/alerts.py`](app/backend/alerts.py): GitHub Issue(`alert` 라벨)로 실행 실패, 시장 데이터 지연(최신 거래일이 휴장일을 빼고 2거래일 이상 밀림), 실행 누락(성공 실행이 36시간 넘게 없음, [`watchdog.yml`](.github/workflows/watchdog.yml)이 6시간마다 확인). 알림마다 이슈 하나를 열어 두고 갱신하며, 해결되면 댓글을 달고 닫음 |
+| 시장 달력 | [`app/backend/market_calendar.py`](app/backend/market_calendar.py): 가락시장 휴장일(일요일, 1월 1·2일, 설·추석 당일과 다음날·대체 휴일, 8월 첫 토요일). 공휴일과 다름: 그 밖의 공휴일과 설·추석 전날은 거래. 2018~2026 저장 데이터의 휴장 71일 중 61일을 맞히고, 거래일을 휴장으로 잘못 본 날은 없음 |
 
 ## 수치 (2026-12-15 [실행 49453135636](https://github.com/wjyi0615/Justick_AI/actions/runs/49453135636) 기준)
 
