@@ -66,6 +66,8 @@ Same merge rule as above (squash, pinned to the PR head, all checks passed).
 | [#38](https://github.com/wjyi0615/Justick_AI/pull/38) | `664eac0` | Unused recharts graph removed; docs refreshed |
 | [#39](https://github.com/wjyi0615/Justick_AI/pull/39) | `4cbe2ba` | Forecast log on `forecast-log`, `/api/performance`, "예측 실적" section (backtest and live apart) |
 | [#40](https://github.com/wjyi0615/Justick_AI/pull/40) | `9f03509` | Walk-forward windows and a recent-window veto ([decision 0002](decisions/0002-walk-forward.md)) |
+| [#41](https://github.com/wjyi0615/Justick_AI/pull/41) | `43fc655` | Data quality per series; forecast log rows point to MLflow runs |
+| [#42](https://github.com/wjyi0615/Justick_AI/pull/42) | `c8620f0` | GitHub issue alerts on the Garak market calendar; ingest failure no longer blocks deploy; `watchdog.yml` |
 
 Latest verified deploy: [run 49453135636](https://github.com/wjyi0615/Justick_AI/actions/runs/49453135636) at `9f03509` (first attempt failed on a katSale connect timeout; rerun of the failed job passed), site https://wjyi0615.github.io/Justick_AI/
 
