@@ -6,28 +6,37 @@ import pytest
 from app.backend.promotion import PERSISTENCE, block_ratio, choose, combine, horizon_ratio, persistence_bundle, registered_name
 
 
+OK = {"hgb": 0.9, "xgb": 0.9}
+
+
 def test_no_candidate_beating_persistence_publishes_persistence():
-    assert choose({"hgb": 1.04, "xgb": 1.2}, champion="hgb") == (PERSISTENCE, "no candidate beat persistence")
+    assert choose({"hgb": 1.04, "xgb": 1.2}, OK, champion="hgb") == (PERSISTENCE, "no candidate beat persistence")
+
+
+def test_a_candidate_losing_to_persistence_in_the_recent_window_is_not_published():
+    assert choose({"hgb": 0.9, "xgb": 0.95}, {"hgb": 1.1, "xgb": 0.98}, champion=None) == ("xgb", "first selection")
+    assert choose({"hgb": 0.9, "xgb": 0.95}, {"hgb": 1.1, "xgb": 1.02}, champion="hgb") == (
+        PERSISTENCE, "lost to persistence in the recent window")
 
 
 def test_first_selection_takes_the_best_eligible_candidate():
-    assert choose({"hgb": 0.95, "xgb": 0.9}, champion=None) == ("xgb", "first selection")
+    assert choose({"hgb": 0.95, "xgb": 0.9}, OK, champion=None) == ("xgb", "first selection")
 
 
 def test_champion_is_kept_unless_beaten_by_more_than_the_margin():
-    assert choose({"hgb": 0.95, "xgb": 0.935}, champion="hgb") == ("hgb", "champion kept")
-    assert choose({"hgb": 0.95, "xgb": 0.92}, champion="hgb") == ("xgb", "promoted")
-    assert choose({"hgb": 0.95, "xgb": 0.92}, champion=PERSISTENCE) == ("xgb", "promoted")
+    assert choose({"hgb": 0.95, "xgb": 0.935}, OK, champion="hgb") == ("hgb", "champion kept")
+    assert choose({"hgb": 0.95, "xgb": 0.92}, OK, champion="hgb") == ("xgb", "promoted")
+    assert choose({"hgb": 0.95, "xgb": 0.92}, OK, champion=PERSISTENCE) == ("xgb", "promoted")
 
 
 def test_a_champion_that_stops_beating_persistence_is_replaced():
-    assert choose({"hgb": 1.01, "xgb": 0.99}, champion="hgb") == ("xgb", "promoted")
+    assert choose({"hgb": 1.01, "xgb": 0.99}, OK, champion="hgb") == ("xgb", "promoted")
 
 
 def test_persistence_bundle_repeats_the_last_price_at_calendar_horizons():
     series = pd.DataFrame({"date": pd.to_datetime(["2026-12-09", "2026-12-10"]), "avg_price": [100.0, 120.4]})
     meta = {"run_id": "r1", "grade": "HIGH", "horizons": [1, 7],
-            "evaluation": [{"horizon_days": 1, "model": {"mae": 5}, "baseline": {"mae": 4}}]}
+            "evaluation": [{"horizon_days": 1, "model": {"mae": 5}, "baseline": {"mae": 4}}], "report": []}
     published, forecast = persistence_bundle(series, meta)
     assert published["run_id"] == "r1-persistence" and published["model_key"] == PERSISTENCE
     assert published["evaluation"][0]["model"] == {"mae": 4}
@@ -38,11 +47,14 @@ def _meta(run_id, maes, base=100):
     horizons = [1, 2, 14]
     return {"run_id": run_id, "grade": "HIGH", "horizons": horizons, "blocks": [[1, 2], [14]],
             "model": run_id.upper(), "model_key": run_id, "model_params": {"depth": 3}, "mlflow_run_id": f"ml-{run_id}",
-            "evaluation": [{"horizon_days": h, "model": {"mae": m}, "baseline": {"mae": base}} for h, m in zip(horizons, maes)]}
+            "evaluation": [{"horizon_days": h, "model": {"mae": m}, "baseline": {"mae": base}} for h, m in zip(horizons, maes)],
+            "report": [{"horizon_days": h, "model": {"mae": m}, "baseline": {"mae": base}} for h, m in zip(horizons, maes)]}
 
 
 def test_horizon_and_block_ratios():
     meta = _meta("hgb", [90, 110, 120])
+    meta["report"] = [{"horizon_days": h, "model": {"mae": m}, "baseline": {"mae": 100}} for h, m in [(1, 120), (2, 100), (14, 50)]]
+    assert block_ratio(meta, [1, 2], "report") == pytest.approx(1.1)
     assert horizon_ratio(meta, 14) == pytest.approx(1.2)
     assert block_ratio(meta, [1, 2]) == pytest.approx(1.0)
     assert math.isinf(horizon_ratio(_meta("hgb", [90, 120, 1], base=0), 1))

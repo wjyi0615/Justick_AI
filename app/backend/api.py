@@ -90,12 +90,13 @@ def create_app(db_path: Path):
                 "training_code_sha256": meta.get("training_code_sha256"),
                 "git": meta.get("git"), "model_params": meta.get("model_params"),
                 "versions": meta.get("versions"), "cutoff": meta.get("cutoff"),
+                "report_cutoff": meta.get("report_cutoff"), "windows": meta.get("windows"), "report": meta.get("report"),
                 "evaluation": meta["evaluation"], "selection": meta.get("selection"),
                 "explanations": meta.get("explanations", {}),
                 "forecasts": [dict(row) for row in rows],
                 "notice": "Historical replay, not a current market forecast."}
 
-    # Backtest (holdout replay) and live record (forecasts scored once the target day trades),
+    # Backtest (replay of the most recent walk-forward window) and live record (forecasts scored once the target day trades),
     # against persistence. The two are never mixed.
     @app.get("/api/performance/{crop}/{grade}")
     def performance(crop: Crop, grade: Grade):
@@ -110,8 +111,13 @@ def create_app(db_path: Path):
                 JOIN prices b ON b.crop=l.crop AND b.grade=l.grade AND b.date=l.as_of
                 LEFT JOIN prices a ON a.crop=l.crop AND a.grade=l.grade AND a.date=l.target_date
                 WHERE l.crop=? AND l.grade=?""", db, params=(crop, grade))
-            backtest = pd.read_sql("""SELECT horizon,target_date,actual,prediction AS forecast,baseline AS base,model_key
+            backtest = pd.read_sql("""SELECT horizon,target_date,actual,prediction AS forecast,baseline AS base,trend,model_key
                 FROM backtest WHERE crop=? AND grade=?""", db, params=(crop, grade))
+            prices = pd.read_sql("SELECT date,price FROM prices WHERE crop=? AND grade=? ORDER BY date", db,
+                                 params=(crop, grade))
+        # Same trend as the backtest: the change over the seven observations before the as-of day.
+        trend = dict(zip(prices["date"], prices["price"] - prices["price"].shift(7)))
+        live["trend"] = live["as_of"].map(trend)
         return report(json.loads(active["metadata"])["blocks"], live, backtest, latest)
 
     @app.get("/api/runs/{crop}/{grade}")

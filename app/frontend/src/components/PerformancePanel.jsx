@@ -8,11 +8,14 @@ const SMALL = 20;
 const pct = value => (value == null ? '—' : `${Math.round(value * 100)}%`);
 const day = date => (date ? `${Number(date.slice(5, 7))}/${Number(date.slice(8))}` : '—');
 
+// Persistence published as itself scores exactly 100%: the reference, not a loss.
+const ratioClass = ratio => (ratio < 1 ? 'perf-better' : ratio > 1 ? 'perf-worse' : 'perf-reference');
+
 function Scores({ scores, live }) {
   if (!scores?.n) return <td colSpan={3} className="perf-pending">{live ? '쌓이는 중' : '—'}</td>;
   return <>
-    <td className={scores.ratio < 1 ? 'perf-better' : 'perf-worse'}>{pct(scores.ratio)}</td>
-    <td>{pct(scores.direction)}</td>
+    <td className={ratioClass(scores.ratio)}>{pct(scores.ratio)}{scores.ratio === 1 && <span className="perf-trend">기준</span>}</td>
+    <td>{pct(scores.direction)}{scores.trend_direction != null && <span className="perf-trend">추세 {pct(scores.trend_direction)}</span>}</td>
     <td>{number(scores.n)}{live && scores.n < SMALL && <span className="perf-small">표본 적음</span>}</td>
   </>;
 }
@@ -42,11 +45,11 @@ function BacktestChart({ series }) {
   }, [rows]);
   if (!rows) return null;
   return <div className="perf-chart">
-    <div className="reason-tabs" role="group" aria-label="검증 구간 예측 기간">
+    <div className="reason-tabs" role="group" aria-label="최근 60일 확인 예측 기간">
       {horizons.map(h => <button key={h} type="button" aria-pressed={h === chosen} className={h === chosen ? 'active' : ''} onClick={() => setChosen(h)}>{h}일 후</button>)}
     </div>
-    <p className="perf-legend"><span className="key actual" /> 실제 가격 <span className="key forecast" /> {chosen}일 전에 낸 예측 (검증 구간)</p>
-    <div ref={box} className="perf-canvas" role="figure" aria-label={`검증 구간 ${chosen}일 예측과 실제 가격`} />
+    <p className="perf-legend"><span className="key actual" /> 실제 가격 <span className="key forecast" /> {chosen}일 전에 낸 예측 (최근 60일 확인, 과거 재현)</p>
+    <div ref={box} className="perf-canvas" role="figure" aria-label={`최근 60일 확인 ${chosen}일 예측과 실제 가격`} />
   </div>;
 }
 
@@ -66,7 +69,7 @@ export default function PerformancePanel({ item, grade }) {
     <LiveStatus live={report.live} />
     <div className="table-wrap"><table>
       <thead>
-        <tr><th rowSpan={2}>예측 기간</th><th rowSpan={2}>게시 모델</th><th colSpan={3}>검증 구간 (과거 재현)</th><th colSpan={3}>실전 (게시한 예측)</th></tr>
+        <tr><th rowSpan={2}>예측 기간</th><th rowSpan={2}>게시 모델</th><th colSpan={3}>최근 60일 확인 (과거 재현)</th><th colSpan={3}>실전 (게시한 예측)</th></tr>
         <tr><th>오차</th><th>방향 적중</th><th>건수</th><th>오차</th><th>방향 적중</th><th>건수</th></tr>
       </thead>
       <tbody>{report.blocks.map(block => <tr key={block.block}>
@@ -76,7 +79,7 @@ export default function PerformancePanel({ item, grade }) {
         <Scores scores={block.live} live />
       </tr>)}</tbody>
     </table></div>
-    <p className="table-note">오차는 직전 가격(예측하는 날의 가격을 그대로 쓰는 방법)의 평균 오차를 100%로 둔 비율로, 100%보다 작으면 직전 가격보다 정확합니다. 방향 적중은 가격이 실제로 오르거나 내린 경우 중 예측한 방향이 맞은 비율입니다.</p>
+    <p className="table-note">오차는 직전 가격(예측하는 날의 가격을 그대로 쓰는 방법)의 평균 오차를 100%로 둔 비율로, 100%보다 작으면 직전 가격보다 정확합니다. 방향 적중은 가격이 실제로 오르거나 내린 경우 중 예측한 방향이 맞은 비율이고, "추세"는 최근 7거래일의 흐름이 이어진다고 봤을 때의 적중률입니다.</p>
     {shadow.length > 0 && <p className="table-note">실전 후보 비교 (오차): {shadow.map(block => `${blockLabel(block.block)} ${Object.entries(block.shadow).map(([key, s]) => `${MODEL_NAMES[key] || key} ${pct(s.ratio)}`).join(' · ')}`).join(' / ')}</p>}
     {report.recent.length > 0 && <div className="table-wrap"><table className="perf-recent">
       <caption>최근 실전 결과</caption>
@@ -93,6 +96,6 @@ export default function PerformancePanel({ item, grade }) {
       })}</tbody>
     </table></div>}
     <BacktestChart series={report.backtest_series} />
-    <p className="chart-note">검증 구간({day(report.backtest_window.from)}~{day(report.backtest_window.to)})은 그 이전 데이터로만 학습한 모델로 다시 계산한 과거 재현이며, 실제로 게시했던 예측이 아닙니다. 게시 모델을 고를 때도 이 구간을 썼으므로 실전보다 좋게 나올 수 있습니다.</p>
+    <p className="chart-note">최근 60일 확인({day(report.backtest_window.from)}~{day(report.backtest_window.to)})은 그 이전 데이터로만 학습한 모델로 다시 계산한 과거 재현이며, 실제로 게시했던 예측이 아닙니다. 모델 순위는 그 전 4개월(30일씩 4번 나눠 학습·평가)로 정하고, 이 60일에서도 직전 가격보다 나은 모델만 게시하므로 이 숫자는 약간 좋게 나올 수 있습니다. 실전 기록과 함께 보세요.</p>
   </section>;
 }

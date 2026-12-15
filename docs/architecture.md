@@ -11,7 +11,7 @@ flowchart TD
   A[data.go.kr katSale API] --> B[app/ingest/kat_sale.py]
   B --> C[(market-data branch: per-crop CSV)]
   C --> D[app/backend/batch.py]
-  D --> E[rebuild/justick.py: features, holdout, final refit per candidate]
+  D --> E[rebuild/justick.py: features, walk-forward windows, final refit per candidate]
   E --> F[app/backend/promotion.py: score vs persistence, champion margin]
   E -. nested runs .-> G[(mlflow-data branch: MLflow SQLite)]
   F -. champion alias .-> G
@@ -26,10 +26,10 @@ flowchart TD
 ### Boundaries
 
 - `app/ingest/kat_sale.py`: Garak (110001) settlements per crop and day, retries transport errors and 5xx, excludes correction trades, aggregates kg trades per grade, merges into CSV and resumes from stored days.
-- `rebuild/justick.py`: feature/target construction for horizons 1–7, 14 and 28 (no Sunday targets), fixed-model holdout, final refit, run metadata, optional MLflow logging. `MODELS` maps model keys to builders. `explain()` splits each forecast into input groups (tree SHAP for HGB/XGBoost, exact linear terms for DLinear).
+- `rebuild/justick.py`: feature/target construction for horizons 1–7, 14 and 28 (no Sunday targets), walk-forward evaluation (`Windows`: selection windows and a recent report window), final refit, run metadata, optional MLflow logging. `MODELS` maps model keys to builders. `explain()` splits each forecast into input groups (tree SHAP for HGB/XGBoost, exact linear terms for DLinear).
 - `app/backend/batch.py`: trains every candidate per series, skips series with `InsufficientData`, publishes all selections in one transaction, then updates the registry for changed champions.
-- `app/backend/promotion.py`: relative-MAE score per block (1–7, 14, 28), selection with a 2% champion margin, persistence forecast, combining the chosen blocks into one forecast, registry helpers.
-- `app/backend/monitoring.py`: forecast log rows (every candidate and persistence per as-of day, the published one marked), same-day replacement, the published model's holdout rows, and scores against persistence. `/api/performance` reports backtest and live separately.
+- `app/backend/promotion.py`: relative-MAE score per block (1–7, 14, 28) on the selection windows, a veto when the recent window loses to persistence, selection with a 2% champion margin, persistence forecast, combining the chosen blocks into one forecast, registry helpers.
+- `app/backend/monitoring.py`: forecast log rows (every candidate and persistence per as-of day, the published one marked), same-day replacement, the published model's report-window rows, and scores against persistence and a trend baseline. `/api/performance` reports backtest and live separately.
 - `app/backend/store.py`: prices, runs, forecasts and active pointer; rejects replacing a newer snapshot.
 - `app/backend/api.py`: history aggregates with the usual intake, daily history for the chart (`/api/history`), active forecast with selection and explanations, run history; no model execution per request.
 - `app/backend/export_static.py`: writes each response the frontend requests, through the FastAPI app, for the static site.

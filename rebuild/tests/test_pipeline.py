@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from rebuild.justick import FEATURES, load_series, make_examples, make_features, run, sha256, split_examples
+from rebuild.justick import FEATURES, Windows, load_series, make_examples, make_features, run, sha256, split_examples
 
 
 def sample(n=240):
@@ -37,9 +37,10 @@ def test_calendar_horizon_and_purged_split():
     e = make_examples(s, make_features(s), 7)
     assert ((e.target_date - e.origin_date).dt.days == 7).all()
     assert not e.target_date.isin(pd.to_datetime(["2024-04-10", "2024-04-12"])).any()
-    cutoff = pd.Timestamp("2024-06-01")
-    train, test = split_examples(e, cutoff)
+    cutoff, end = pd.Timestamp("2024-06-01"), pd.Timestamp("2024-07-01")
+    train, test = split_examples(e, cutoff, end)
     assert train.target_date.max() <= cutoff < test.origin_date.min()
+    assert test.origin_date.max() <= end
     assert set(FEATURES) <= set(e)
 
 
@@ -55,7 +56,7 @@ def test_normalize_grade_as_of_and_reject_duplicate(tmp_path):
 
 def test_end_to_end(tmp_path):
     path = csv_for(tmp_path, sample())
-    result = run("cabbage", "SPECIAL", path, tmp_path / "runs", 45)
+    result = run("cabbage", "SPECIAL", path, tmp_path / "runs", Windows(folds=2, fold_days=15, report_days=30))
     meta = json.loads((result / "metadata.json").read_text())
     assert meta["dataset_sha256"] == sha256(path)
     assert meta["training_code_sha256"] == sha256(Path(__file__).resolve().parents[1] / "justick.py")
@@ -81,3 +82,35 @@ def test_blocks_parse_and_label():
     from rebuild.justick import block_label, parse_blocks
     assert parse_blocks("1-7,14,28") == ((1, 2, 3, 4, 5, 6, 7), (14,), (28,))
     assert [block_label(b) for b in parse_blocks("1-7,14,28")] == ["1-7", "14", "28"]
+
+
+def test_windows_end_at_the_latest_day_and_do_not_overlap():
+    folds = Windows(folds=3, fold_days=30, report_days=60).cutoffs(pd.Timestamp("2026-12-14"))
+    assert [f[0] for f in folds] == ["select-1", "select-2", "select-3", "report"]
+    assert folds[-1][1:] == (pd.Timestamp("2026-10-15"), pd.Timestamp("2026-12-14"))
+    assert all(a[2] == b[1] for a, b in zip(folds, folds[1:]))  # each window starts where the last ended
+    assert folds[0][1] == pd.Timestamp("2026-07-17")
+
+
+def test_walk_forward_selects_on_earlier_windows_and_reports_on_the_last(tmp_path):
+    path = csv_for(tmp_path, sample(400))
+    windows = Windows(folds=3, fold_days=30, report_days=60)
+    meta = json.loads((run("cabbage", "SPECIAL", path, tmp_path / "runs", windows) / "metadata.json").read_text())
+    report_cutoff = pd.Timestamp(meta["report_cutoff"])
+    holdout = pd.read_csv(tmp_path / "runs" / meta["run_id"] / "holdout_predictions.csv",
+                          parse_dates=["origin_date", "target_date"])
+    assert set(holdout.fold) == {"select-1", "select-2", "select-3", "report"}
+    assert (holdout[holdout.fold != "report"].origin_date <= report_cutoff).all()
+    assert (holdout[holdout.fold == "report"].origin_date > report_cutoff).all()
+    for e in meta["evaluation"]:
+        # Each window's model only saw targets known at that window's start.
+        assert [f["fold"] for f in e["folds"]] == ["select-1", "select-2", "select-3"]
+        assert all(f["train_last_target"] <= f["cutoff"] for f in e["folds"])
+        assert e["test_samples"] == sum(f["test_samples"] for f in e["folds"])
+        rows = holdout[(holdout.fold != "report") & (holdout.horizon_days == e["horizon_days"])]
+        assert e["model"]["mae"] == pytest.approx((rows.prediction - rows.actual).abs().mean())
+    for r in meta["report"]:
+        rows = holdout[(holdout.fold == "report") & (holdout.horizon_days == r["horizon_days"])]
+        assert r["test_samples"] == len(rows) >= 2 and r["train_last_target"] <= meta["report_cutoff"]
+    # Trend baseline: the last seven observations' change, known at the origin.
+    assert holdout.trend.notna().all()

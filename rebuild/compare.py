@@ -6,11 +6,13 @@ import json
 from pathlib import Path
 import pandas as pd
 
-from rebuild.justick import CROPS, GRADES, MODEL_KEYS, run, sha256, source_csv
+from dataclasses import asdict
+
+from rebuild.justick import CROPS, GRADES, MODEL_KEYS, Windows, run, sha256, source_csv
 
 
 def compare(crop: str, grade: str, source: Path, out: Path,
-            model_keys: tuple[str, ...] = MODEL_KEYS, holdout_days: int = 90,
+            model_keys: tuple[str, ...] = MODEL_KEYS, windows: Windows = Windows(),
             as_of: str | None = None) -> Path:
     if len(model_keys) < 2 or len(set(model_keys)) != len(model_keys):
         raise ValueError("Choose at least two distinct models")
@@ -19,13 +21,13 @@ def compare(crop: str, grade: str, source: Path, out: Path,
     rows, runs = [], []
     reference = None
     for key in model_keys:
-        path = run(crop, grade, source, out / "runs", holdout_days=holdout_days,
+        path = run(crop, grade, source, out / "runs", windows=windows,
                    as_of=as_of, model_key=key)
         meta = json.loads((path / "metadata.json").read_text(encoding="utf-8"))
         if meta["dataset_sha256"] != input_hash:
             raise RuntimeError("Input dataset changed during comparison")
         observed = pd.read_csv(path / "holdout_predictions.csv")
-        aligned = observed[["horizon_days", "origin_date", "target_date", "actual", "baseline"]]
+        aligned = observed[["horizon_days", "fold", "origin_date", "target_date", "actual", "baseline"]]
         if reference is None:
             reference = aligned
         else:
@@ -43,8 +45,8 @@ def compare(crop: str, grade: str, source: Path, out: Path,
     table.to_csv(out / "comparison.csv", index=False)
     (out / "comparison.json").write_text(json.dumps({
         "crop": crop, "grade": grade.upper(), "dataset_sha256": input_hash,
-        "holdout_days": holdout_days, "as_of_requested": as_of,
-        "runs": runs, "protocol": "identical chronological holdout examples; no model promotion",
+        "windows": asdict(windows), "as_of_requested": as_of,
+        "runs": runs, "protocol": "identical walk-forward examples; no model promotion",
     }, indent=2, allow_nan=False), encoding="utf-8")
     return out
 
@@ -56,12 +58,14 @@ def main():
     p.add_argument("--source", type=Path)
     p.add_argument("--out", type=Path, required=True, help="New output directory")
     p.add_argument("--models", choices=MODEL_KEYS, nargs="+", default=list(MODEL_KEYS))
-    p.add_argument("--holdout-days", type=int, default=90)
+    p.add_argument("--folds", type=int, default=Windows.folds)
+    p.add_argument("--fold-days", type=int, default=Windows.fold_days)
+    p.add_argument("--report-days", type=int, default=Windows.report_days)
     p.add_argument("--as-of")
     args = p.parse_args()
     path = compare(args.crop, args.grade,
                    args.source or source_csv(args.crop),
-                   args.out, tuple(args.models), args.holdout_days, args.as_of)
+                   args.out, tuple(args.models), Windows(args.folds, args.fold_days, args.report_days), args.as_of)
     print((path / "comparison.csv").read_text(encoding="utf-8"))
 
 

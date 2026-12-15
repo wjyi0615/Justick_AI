@@ -36,12 +36,15 @@ def batch_run(mlflow_uri, tags):
 
 def select(series, metas, champions):
     """Metadata and forecast to publish for one series. Each horizon block is chosen on its own
-    against persistence, keeping champions[block] unless clearly beaten."""
+    against persistence (selection windows and the recent window), keeping champions[block]
+    unless clearly beaten."""
     blocks = next(iter(metas.values()))["blocks"]
     decisions = {}
     for block in blocks:
         label = block_label(block)
-        decision, reason = choose({key: block_ratio(meta, block) for key, meta in metas.items()}, champions.get(label))
+        decision, reason = choose({key: block_ratio(meta, block) for key, meta in metas.items()},
+                                  {key: block_ratio(meta, block, "report") for key, meta in metas.items()},
+                                  champions.get(label))
         decisions[label] = (decision, reason, champions.get(label))
     forecasts = {key: pd.read_csv(Path(meta["run_dir"]) / "forecast.csv") for key, meta in metas.items()}
     return combine(series, metas, forecasts, decisions)

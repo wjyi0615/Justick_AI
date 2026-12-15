@@ -10,6 +10,7 @@ import math
 import platform
 import subprocess
 import uuid
+from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Protocol, Any
@@ -35,6 +36,24 @@ SEED = 42
 # in a block (the horizon is an input), and the gate picks one model per block, so the
 # 1–7 day path comes from a single model instead of seven independent ones.
 BLOCKS = ((1, 2, 3, 4, 5, 6, 7), (14,), (28,))
+
+
+@dataclass(frozen=True)
+class Windows:
+    """Walk-forward evaluation on forecast origins: `folds` consecutive selection windows of
+    `fold_days`, then a final `report_days` window that model selection never sees. Each
+    window's model trains only on targets known at the window's start."""
+    folds: int = 4
+    fold_days: int = 30
+    report_days: int = 60
+
+    def cutoffs(self, latest: pd.Timestamp) -> list[tuple[str, pd.Timestamp, pd.Timestamp]]:
+        if self.folds < 1 or self.fold_days < 1 or self.report_days < 1:
+            raise ValueError("Windows must be positive")
+        report = latest - pd.Timedelta(days=self.report_days)
+        step = pd.Timedelta(days=self.fold_days)
+        return [(f"select-{k + 1}", report - (self.folds - k) * step, report - (self.folds - k - 1) * step)
+                for k in range(self.folds)] + [("report", report, latest)]
 
 
 def block_label(block) -> str:
@@ -120,11 +139,11 @@ def make_examples(series: pd.DataFrame, features: pd.DataFrame, horizon: int) ->
     return x.merge(y, on="target_date", how="inner", validate="one_to_one").sort_values("origin_date")
 
 
-def split_examples(examples: pd.DataFrame, cutoff: pd.Timestamp):
+def split_examples(examples: pd.DataFrame, cutoff: pd.Timestamp, end: pd.Timestamp):
     # Training labels must be known by cutoff. Straddling samples are excluded.
     train = examples[examples["target_date"] <= cutoff]
-    test = examples[examples["origin_date"] > cutoff]
-    if len(train) < 30 or len(test) < 2:
+    test = examples[(examples["origin_date"] > cutoff) & (examples["origin_date"] <= end)]
+    if len(train) < 30:
         raise InsufficientData(f"Insufficient samples: train={len(train)}, test={len(test)}")
     return train, test
 
@@ -461,7 +480,9 @@ def log_mlflow(uri: str, run_dir: Path, metadata: dict, tags: dict | None = None
         mlflow.set_tags({**(tags or {}), "crop": metadata["crop"], "grade": metadata["grade"],
                          **{f"version.{lib}": v for lib, v in metadata["versions"].items()}})
         mlflow.log_params({"crop": metadata["crop"], "grade": metadata["grade"],
-                           "cutoff": metadata["cutoff"], "dataset_sha256": metadata["dataset_sha256"],
+                           "cutoff": metadata["cutoff"], "report_cutoff": metadata["report_cutoff"],
+                           "windows": json.dumps(metadata["windows"], sort_keys=True),
+                           "dataset_sha256": metadata["dataset_sha256"],
                            "code_commit": metadata["git"]["commit"] or "unknown",
                            "training_code_sha256": metadata["training_code_sha256"],
                            "seed": SEED, "horizons": ",".join(map(str, metadata["horizons"])),
@@ -474,18 +495,26 @@ def log_mlflow(uri: str, run_dir: Path, metadata: dict, tags: dict | None = None
                 for key, value in e[method].items():
                     if value is not None:
                         mlflow.log_metric(f"h{h}_{method}_{key}", value)
+        for r in metadata["report"]:
+            h = r["horizon_days"]
+            mlflow.log_metrics({f"h{h}_report_test_samples": r["test_samples"],
+                                **{f"h{h}_report_{method}_mae": r[method]["mae"] for method in ("baseline", "model")}})
         forecast = pd.read_csv(run_dir / "forecast.csv")
         mlflow.log_metrics({f"forecast_h{h}": float(v) for h, v in zip(forecast["horizon_days"], forecast["avg_price"])})
     return tracked.info.run_id
 
 
-def run(crop: str, grade: str, source: Path, out: Path, holdout_days: int = 90,
+def _evaluation(rows: pd.DataFrame) -> dict:
+    return {"baseline": metrics(rows["actual"], rows["price"]), "model": metrics(rows["actual"], rows["prediction"])}
+
+
+def run(crop: str, grade: str, source: Path, out: Path, windows: Windows = Windows(),
         blocks: tuple[tuple[int, ...], ...] = BLOCKS, as_of: str | None = None,
         mlflow_uri: str | None = None, model_key: str = MODEL_KEYS[0],
         mlflow_tags: dict | None = None) -> Path:
     horizons = [h for block in blocks for h in block]
-    if holdout_days < 1 or not horizons or any(h < 1 for h in horizons) or len(set(horizons)) != len(horizons):
-        raise ValueError("Holdout and unique horizons must be positive")
+    if not horizons or any(h < 1 for h in horizons) or len(set(horizons)) != len(horizons):
+        raise ValueError("Horizons must be positive and unique")
     estimator = model_factory(model_key)
     params = model_parameters(estimator)
     versions = runtime_versions(estimator)
@@ -498,33 +527,48 @@ def run(crop: str, grade: str, source: Path, out: Path, holdout_days: int = 90,
     if features.empty:
         raise InsufficientData("Insufficient history for features")
     latest = series["date"].max()
-    cutoff = latest - pd.Timedelta(days=holdout_days)
+    cutoffs = windows.cutoffs(latest)
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
     run_dir = out / run_id
     run_dir.mkdir(parents=True, exist_ok=False)
-    evaluations, future, preds, explanations = [], [], [], {}
+    evaluations, reports, future, preds, explanations = [], [], [], [], {}
     columns = model_columns(model_key)
     for block in blocks:
         label = block_label(block)
         samples = pd.concat([make_examples(series, features, h).assign(horizon=h) for h in block], ignore_index=True)
-        train, test = split_examples(samples, cutoff)
-        model = model_factory(model_key).fit(train[columns], train["actual"])
-        pred = np.maximum(0, model.predict(test[columns]))
-        test = test.assign(prediction=pred)
+        tested, fitted = [], {}
+        for fold, cutoff, end in cutoffs:
+            train, test = split_examples(samples, cutoff, end)
+            model = model_factory(model_key).fit(train[columns], train["actual"])
+            prediction = np.maximum(0, model.predict(test[columns])) if len(test) else []
+            tested.append(test.assign(prediction=prediction, fold=fold))
+            fitted[fold] = (cutoff, train)
+        test = pd.concat(tested, ignore_index=True)
         for h in block:
-            part, fit_part = test[test["horizon"] == h], train[train["horizon"] == h]
-            if len(part) < 2:
-                raise InsufficientData(f"Insufficient test samples for {h}-day horizon: {len(part)}")
+            select = test[(test["horizon"] == h) & (test["fold"] != "report")]
+            report = test[(test["horizon"] == h) & (test["fold"] == "report")]
+            if len(select) < 2 or len(report) < 2:
+                raise InsufficientData(f"Insufficient test samples for {h}-day horizon: "
+                                       f"selection={len(select)}, report={len(report)}")
+            folds = [{"fold": fold, "cutoff": str(cutoff.date()),
+                      "train_samples": int((train["horizon"] == h).sum()),
+                      "train_last_target": str(train.loc[train["horizon"] == h, "target_date"].max().date()),
+                      "test_samples": int(((test["fold"] == fold) & (test["horizon"] == h)).sum())}
+                     for fold, (cutoff, train) in fitted.items() if fold != "report"]
             evaluations.append({
-                "horizon_days": h, "block": label, "train_samples": len(fit_part), "test_samples": len(part),
-                "train_last_target": str(fit_part["target_date"].max().date()),
-                "test_first_origin": str(part["origin_date"].min().date()),
-                "baseline": metrics(part["actual"], part["price"]),
-                "model": metrics(part["actual"], part["prediction"]),
-            })
-        preds.append(test[["origin_date", "target_date", "actual", "horizon", "prediction"]]
-                     .rename(columns={"horizon": "horizon_days"}).assign(baseline=test["price"].to_numpy()))
-        # Preserve holdout model separately from the final, refitted forecast model.
+                "horizon_days": h, "block": label, "train_samples": folds[0]["train_samples"],
+                "test_samples": len(select), "train_last_target": folds[0]["train_last_target"],
+                "test_first_origin": str(select["origin_date"].min().date()), "folds": folds, **_evaluation(select)})
+            report_cutoff, report_train = fitted["report"]
+            reports.append({
+                "horizon_days": h, "block": label, "cutoff": str(report_cutoff.date()),
+                "train_samples": int((report_train["horizon"] == h).sum()),
+                "train_last_target": str(report_train.loc[report_train["horizon"] == h, "target_date"].max().date()),
+                "test_samples": len(report), **_evaluation(report)})
+        preds.append(test[["origin_date", "target_date", "actual", "horizon", "prediction", "fold"]]
+                     .rename(columns={"horizon": "horizon_days"})
+                     .assign(baseline=test["price"].to_numpy(), trend=(test["price"] - test["lag7"]).to_numpy()))
+        # Preserve the report-window model separately from the final, refitted forecast model.
         save_model(model, run_dir / f"evaluation_h{label}.joblib")
         final = model_factory(model_key).fit(samples[columns], samples["actual"])
         save_model(final, run_dir / f"forecast_h{label}.joblib")
@@ -548,12 +592,15 @@ def run(crop: str, grade: str, source: Path, out: Path, holdout_days: int = 90,
         "dataset": str(source), "dataset_sha256": digest, "git": git_state(),
         "training_code_sha256": sha256(Path(__file__)),
         "source_rows_for_grade": len(series), "first_date": str(series["date"].min().date()),
-        "as_of": str(latest.date()), "cutoff": str(cutoff.date()), "holdout_days": holdout_days,
+        "as_of": str(latest.date()), "cutoff": str(cutoffs[0][1].date()), "report_cutoff": str(cutoffs[-1][1].date()),
+        "windows": asdict(windows), "folds": [{"fold": f, "cutoff": str(c.date()), "end": str(e.date())} for f, c, e in cutoffs],
         "horizons": horizons, "blocks": [list(b) for b in blocks], "features": columns, "seed": SEED,
         "model": {"LSTMForecaster": "LSTM"}.get(type(estimator).__name__, type(estimator).__name__), "model_key": model_key, "model_params": params,
         "versions": versions,
-        "evaluation": evaluations, "explanations": explanations,
-        "protocol": "fixed model; train target <= cutoff; test origin > cutoff; exact calendar date",
+        "evaluation": evaluations, "report": reports, "explanations": explanations,
+        "protocol": "walk-forward: per window, train target <= cutoff and test origin in (cutoff, end]; "
+                    "evaluation pools the selection windows, report is the last window and is not used to select; "
+                    "exact calendar date",
         "final_model": "refitted on all labeled examples available at as_of; not the holdout model",
     }
     write_report(run_dir, metadata, forecasts, predictions)
@@ -570,14 +617,16 @@ def main():
     p.add_argument("--grade", choices=GRADES, default="HIGH")
     p.add_argument("--source", type=Path, help="Override historical CSV")
     p.add_argument("--out", type=Path, default=ROOT / "rebuild" / "runs")
-    p.add_argument("--holdout-days", type=int, default=90)
+    p.add_argument("--folds", type=int, default=Windows.folds, help="Walk-forward selection windows")
+    p.add_argument("--fold-days", type=int, default=Windows.fold_days)
+    p.add_argument("--report-days", type=int, default=Windows.report_days, help="Last window, kept out of selection")
     p.add_argument("--blocks", type=parse_blocks, default=BLOCKS, help="Horizon blocks, e.g. 1-7,14,28")
     p.add_argument("--as-of", help="Historical date YYYY-MM-DD")
     p.add_argument("--model", choices=MODEL_KEYS, default=MODEL_KEYS[0])
     p.add_argument("--mlflow-uri", help="Optional MLflow tracking URI; install extra requirements")
     args = p.parse_args()
     source = args.source or source_csv(args.crop)
-    path = run(args.crop, args.grade, source, args.out, args.holdout_days,
+    path = run(args.crop, args.grade, source, args.out, Windows(args.folds, args.fold_days, args.report_days),
                args.blocks, args.as_of, args.mlflow_uri, model_key=args.model)
     print(f"Run complete: {path}")
     print(f"Report: {path / 'report.html'}")

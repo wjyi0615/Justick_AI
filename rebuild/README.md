@@ -14,14 +14,14 @@ python rebuild/justick.py --crop cabbage --grade HIGH --out rebuild/runs
 python -m pytest rebuild/tests -q
 ```
 
-Use another crop (`cabbage`, `onion`, `potato`, `radish`, `sweetpotato`, `tomato`) or `--grade SPECIAL`. The default reads the checked-in June 10, 2025 data. `--as-of 2025-05-20` truncates the history. `--holdout-days 90` and `--horizons 1 7 28` are configurable. Open the printed `report.html` locally.
+Use another crop (`cabbage`, `onion`, `potato`, `radish`, `sweetpotato`, `tomato`) or `--grade SPECIAL`. The default reads the checked-in June 10, 2025 data. `--as-of 2025-05-20` truncates the history. `--folds 4 --fold-days 30 --report-days 60` and `--blocks 1-7,14,28` are configurable. Open the printed `report.html` locally.
 
 ### Artifacts
 
 | Artifact | Meaning |
 | --- | --- |
 | metadata.json | Dataset SHA-256, Git commit/dirty state, features, seed, parameters, evaluation, artifact hashes |
-| holdout_predictions.csv | Origin/target dates, actual price, baseline and model forecast |
+| holdout_predictions.csv | Window (`select-1`…, `report`), origin/target dates, actual price, baseline, trend (change over the last seven observations) and model forecast |
 | forecast.csv | Point forecast for each selected calendar horizon, using the last historical observation |
 | evaluation_h*.joblib | Model fitted only on labels available at the cutoff |
 | forecast_h*.joblib | Model refitted on all available labeled history |
@@ -33,7 +33,7 @@ Model files are pickle-based; only load trusted artifacts. No tracked production
 
 The original date-based files and EWC experiments are preserved. This reconstruction uses a simple gradient boosting regressor and persistence baseline (last known price). Features use only prices and intake observed at or before the forecast origin. Lags count observations, not calendar days. Labels are joined on the exact future calendar date; dates without market observations are omitted from evaluation.
 
-Training uses target dates at or before the cutoff. Holdout uses forecast origins strictly after the cutoff. Straddling samples are excluded, and the fitted evaluation model is fixed throughout the holdout. Past observations within the holdout become available at their actual origin dates. This is a rolling-origin evaluation with fixed model parameters, not a single 90-day multi-step forecast and not a simulation of online EWC updates.
+Evaluation is walk-forward over forecast origins: four 30-day selection windows, then the latest 60 days. For each window a model is trained on target dates at or before the window's start and scored on origins inside the window; straddling samples are excluded. `evaluation` in the metadata pools the selection windows, and `report` is the latest window, which the promotion gate uses only as a veto. Past observations become available at their actual origin dates. This is not a simulation of online EWC updates. See [decision 0002](../docs/decisions/0002-walk-forward.md).
 
 After evaluation a separate final model is refitted on all labeled history up to the as-of date. A future target can fall on a non-trading day. The output is an experimental forecast, not a live quotation. No claims about performance are made until a run produces its metrics.
 

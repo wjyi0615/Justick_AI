@@ -18,16 +18,19 @@ def _candidate(tmp_path, key, prices, holdout):
     run_dir.mkdir()
     pd.DataFrame({"year": 2026, "month": 12, "day": [11, 24], "avg_price": prices, "rate": "HIGH",
                   "horizon_days": [1, 14]}).to_csv(run_dir / "forecast.csv", index=False)
-    pd.DataFrame(holdout, columns=["origin_date", "target_date", "actual", "horizon_days", "prediction", "baseline"]
-                 ).to_csv(run_dir / "holdout_predictions.csv", index=False)
-    return {"run_id": key, "run_dir": str(run_dir), "grade": "HIGH", "horizons": [1, 14], "evaluation": []}
+    pd.DataFrame(holdout, columns=["origin_date", "target_date", "actual", "horizon_days", "prediction", "baseline",
+                                   "fold", "trend"]).to_csv(run_dir / "holdout_predictions.csv", index=False)
+    return {"run_id": key, "run_dir": str(run_dir), "grade": "HIGH", "horizons": [1, 14], "evaluation": [], "report": []}
 
 
 @pytest.fixture
 def candidates(tmp_path):
-    holdout = [("2026-09-20", "2026-09-21", 110, 1, 104, 100), ("2026-09-20", "2026-10-04", 90, 14, 95, 100)]
+    # Only the report window is a backtest; selection windows were used to choose the model.
+    holdout = [("2026-08-01", "2026-08-02", 80, 1, 70, 75, "select-1", 1.0),
+               ("2026-09-20", "2026-09-21", 110, 1, 104, 100, "report", 5.0),
+               ("2026-09-20", "2026-10-04", 90, 14, 95, 100, "report", -3.0)]
     return {"hgb": _candidate(tmp_path, "hgb", [151, 160], holdout),
-            "xgb": _candidate(tmp_path, "xgb", [153, 170], [(*row[:4], row[4] + 1, row[5]) for row in holdout])}
+            "xgb": _candidate(tmp_path, "xgb", [153, 170], [(*row[:4], row[4] + 1, *row[5:]) for row in holdout])}
 
 
 SELECTED = {"run_id": "r1-selected", "crop": "cabbage", "grade": "HIGH", "as_of": "2026-12-10",
@@ -56,8 +59,10 @@ def test_a_rerun_on_the_same_day_replaces_that_day_only(candidates):
     assert set(log[log["as_of"] == "2026-12-09"]["run_id"]) == {"r0-selected"}
 
 
-def test_backtest_follows_the_published_model_per_horizon(candidates):
-    rows = backtest_rows(candidates, SELECTED).set_index("horizon")
+def test_backtest_is_the_report_window_of_the_published_model_per_horizon(candidates):
+    rows = backtest_rows(candidates, SELECTED)
+    assert set(rows["origin_date"]) == {"2026-09-20"}
+    rows = rows.set_index("horizon")
     assert rows.loc[1, "prediction"] == 104 and rows.loc[1, "model_key"] == "hgb"
     # A persistence block's backtest is persistence itself.
     assert rows.loc[14, "prediction"] == rows.loc[14, "baseline"] == 100
@@ -65,14 +70,17 @@ def test_backtest_follows_the_published_model_per_horizon(candidates):
 
 
 def test_scores_compare_with_persistence_and_count_direction_only_when_the_price_moved():
-    pairs = pd.DataFrame({"forecast": [110, 95, 100, 120], "actual": [120, 90, 100, 90], "base": [100] * 4})
+    pairs = pd.DataFrame({"forecast": [110, 95, 100, 120], "actual": [120, 90, 100, 90], "base": [100] * 4,
+                          "trend": [5, 3, 0, -2]})
     s = scores(pairs)
     assert s["n"] == 4
     assert s["mae"] == pytest.approx((10 + 5 + 0 + 30) / 4)
     assert s["persistence_mae"] == pytest.approx((20 + 10 + 0 + 10) / 4)
     assert s["ratio"] == pytest.approx(45 / 40)
     assert s["direction"] == pytest.approx(2 / 3)  # the unchanged day is not a direction call
-    assert scores(pairs.iloc[:0]) == {"n": 0, "mae": None, "persistence_mae": None, "ratio": None, "direction": None}
+    assert s["trend_direction"] == pytest.approx(2 / 3)  # up (right), up (wrong), down (right)
+    assert scores(pairs.iloc[:0]) == {"n": 0, "mae": None, "persistence_mae": None, "ratio": None, "direction": None,
+                                      "trend_direction": None}
 
 
 def test_performance_scores_matured_forecasts_and_keeps_backtest_apart(tmp_path, candidates):
@@ -89,11 +97,14 @@ def test_performance_scores_matured_forecasts_and_keeps_backtest_apart(tmp_path,
         assert client.get("/api/performance/onion/SPECIAL").status_code == 404
     blocks = {b["block"]: b for b in report["blocks"]}
     # 12/10's 1-day forecast (HGB 151) matured on 12/11 at 160; persistence said 150.
-    assert blocks["1"]["live"] == {"n": 1, "mae": 9, "persistence_mae": 10, "ratio": 0.9, "direction": 1.0}
+    # Three stored days are too few for a seven-observation trend.
+    assert blocks["1"]["live"] == {"n": 1, "mae": 9, "persistence_mae": 10, "ratio": 0.9, "direction": 1.0,
+                                   "trend_direction": None}
     assert blocks["1"]["shadow"]["xgb"]["mae"] == 7
     assert blocks["14"]["live"]["n"] == 0
     assert report["live"] == {"first_as_of": "2026-12-10", "matured": 1, "pending": 1, "next_target": "2026-12-24"}
     assert blocks["1"]["backtest"]["mae"] == 6 and blocks["1"]["backtest"]["model_key"] == "hgb"
+    assert blocks["1"]["backtest"]["trend_direction"] == 1.0
     assert blocks["14"]["backtest"]["ratio"] == 1.0 and blocks["14"]["backtest"]["direction"] is None
     assert report["recent"] == [{"as_of": "2026-12-10", "target_date": "2026-12-11", "horizon": 1,
                                  "model_key": "hgb", "forecast": 151, "actual": 160, "base": 150}]

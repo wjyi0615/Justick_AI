@@ -63,6 +63,8 @@ Same merge rule as above (squash, pinned to the PR head, all checks passed).
 | [#35](https://github.com/wjyi0615/Justick_AI/pull/35) | `47ae223` | LSTM kept out of the daily run (training about 30 s → 11 min) |
 | [#36](https://github.com/wjyi0615/Justick_AI/pull/36) | `5ce0ae6` | Horizons 1–7, 14 and 28 days, gated per block (1–7, 14, 28) |
 | [#37](https://github.com/wjyi0615/Justick_AI/pull/37) | `a1fe986` | Forecast explanations by input group (tree SHAP, exact DLinear terms) |
+| [#38](https://github.com/wjyi0615/Justick_AI/pull/38) | `664eac0` | Unused recharts graph removed; docs refreshed |
+| [#39](https://github.com/wjyi0615/Justick_AI/pull/39) | `4cbe2ba` | Forecast log on `forecast-log`, `/api/performance`, "예측 실적" section (backtest and live apart) |
 
 Latest verified deploy: [run 49361472462](https://github.com/wjyi0615/Justick_AI/actions/runs/49361472462) at `a1fe986`, site https://wjyi0615.github.io/Justick_AI/
 
@@ -78,8 +80,7 @@ Latest verified deploy: [run 49361472462](https://github.com/wjyi0615/Justick_AI
 
 ## Next steps
 
-- Performance monitoring: in progress (forecast log on `forecast-log`, backtest per date, "예측 실적" section).
-- Walk-forward backtests to make the gate less sensitive to one 90-day window.
+- Walk-forward evaluation with a recent-window veto: in progress ([decision 0002](decisions/0002-walk-forward.md)).
 - Alerts on failed runs and stale data.
 - Scheduled runs often start hours late; manual dispatch is still used.
 - Watch `mlflow.db` growth; it is committed twice a day.
