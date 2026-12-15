@@ -82,7 +82,8 @@ Latest verified deploy: [run 49453135636](https://github.com/wjyi0615/Justick_AI
 
 ## Next steps
 
-- Alerts as GitHub Issues: failed runs, stale data (from `quality.json`), missed schedules; keep deploying on stored data when ingest fails.
+- Alerts as GitHub Issues: in progress (failed steps, market data delay on the Garak calendar, missed schedules via `watchdog.yml`; ingest failure no longer blocks deploy).
+- Fix: a day fetched while its night auction was still settling is never fetched again (2026-12-12: cabbage special 5.6 t against 500–1,000 t on other Saturdays, radish missing).
 - Later: live-performance alert and automatic demotion once enough live forecasts mature.
 - Alerts on failed runs and stale data.
 - Scheduled runs often start hours late; manual dispatch is still used.

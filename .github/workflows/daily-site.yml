@@ -19,12 +19,16 @@ permissions:
   contents: write
   pages: write
   id-token: write
+  issues: write
 concurrency:
   group: daily-site
   cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-24.04
+    outputs:
+      ingest: ${{ steps.ingest.outcome }}
+      train: ${{ steps.train.outcome }}
     env:
       OMP_NUM_THREADS: '2'
       TZ: Asia/Seoul
@@ -45,6 +49,9 @@ jobs:
           python-version: '3.11'
       - run: pip install -r app/requirements.txt -r rebuild/requirements-mlflow.txt -r rebuild/requirements-xgboost.txt
       - name: Fetch Garak settlements
+        id: ingest
+        # A katSale outage should not stop the site: train on the stored data and raise an alert.
+        continue-on-error: true
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
           START: ${{ inputs.start }}
@@ -100,6 +107,13 @@ jobs:
         if: ${{ github.event_name == 'schedule' || inputs.publish }}
         with:
           path: app/frontend/dist
+      - name: Keep data quality for alerts
+        if: ${{ always() && hashFiles('state/quality.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality
+          path: state/quality.json
+          retention-days: 7
   deploy:
     needs: build
     if: ${{ github.event_name == 'schedule' || inputs.publish }}
@@ -110,3 +124,27 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+  alerts:
+    needs: [build, deploy]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install httpx==0.28.1
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: quality
+          path: quality
+      - name: Open, update or close alert issues
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python -m app.backend.alerts --quality quality/quality.json \
+            --outcome "ingest=${{ needs.build.outputs.ingest }}" \
+            --outcome "train=${{ needs.build.outputs.train }}" \
+            --outcome "build=${{ needs.build.result }}" \
+            --outcome "deploy=${{ needs.deploy.result }}"
