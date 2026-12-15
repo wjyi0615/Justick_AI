@@ -33,6 +33,9 @@ def log_rows(series: pd.DataFrame, metas: dict, selected: dict) -> pd.DataFrame:
               for key, rows in forecasts.items()]
     rows = pd.concat(frames, ignore_index=True)
     rows["published"] = [int(published.get(h) == key) for h, key in zip(rows["horizon"], rows["model_key"])]
+    # Lineage to the candidate's MLflow run; persistence and runs without MLflow have none.
+    rows["mlflow_run_id"] = rows["model_key"].map({key: meta.get("mlflow_run_id", "") for key, meta in metas.items()}
+                                                  ).fillna("")
     rows = rows.assign(as_of=selected["as_of"], crop=selected["crop"], grade=selected["grade"],
                        run_id=selected["run_id"])
     return rows[LOG_COLUMNS]
@@ -41,12 +44,14 @@ def log_rows(series: pd.DataFrame, metas: dict, selected: dict) -> pd.DataFrame:
 def merge_log(existing: pd.DataFrame | None, rows: pd.DataFrame) -> pd.DataFrame:
     """Append rows; a rerun on the same as-of day replaces that day's rows."""
     log = rows if existing is None else pd.concat([existing, rows], ignore_index=True)
-    log = log.drop_duplicates(LOG_KEY, keep="last")
+    log = log.drop_duplicates(LOG_KEY, keep="last").assign(mlflow_run_id=lambda f: f["mlflow_run_id"].fillna(""))
     return log.sort_values(["as_of", "crop", "grade", "horizon", "model_key"], ignore_index=True)[LOG_COLUMNS]
 
 
 def read_log(path: Path | None) -> pd.DataFrame | None:
-    return pd.read_csv(path, dtype={"as_of": str, "target_date": str}) if path and path.exists() else None
+    if not path or not path.exists():
+        return None
+    return pd.read_csv(path, dtype={"as_of": str, "target_date": str, "mlflow_run_id": str}, keep_default_na=False)
 
 
 def backtest_rows(metas: dict, selected: dict) -> pd.DataFrame:

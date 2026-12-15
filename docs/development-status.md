@@ -65,12 +65,14 @@ Same merge rule as above (squash, pinned to the PR head, all checks passed).
 | [#37](https://github.com/wjyi0615/Justick_AI/pull/37) | `a1fe986` | Forecast explanations by input group (tree SHAP, exact DLinear terms) |
 | [#38](https://github.com/wjyi0615/Justick_AI/pull/38) | `664eac0` | Unused recharts graph removed; docs refreshed |
 | [#39](https://github.com/wjyi0615/Justick_AI/pull/39) | `4cbe2ba` | Forecast log on `forecast-log`, `/api/performance`, "예측 실적" section (backtest and live apart) |
+| [#40](https://github.com/wjyi0615/Justick_AI/pull/40) | `9f03509` | Walk-forward windows and a recent-window veto ([decision 0002](decisions/0002-walk-forward.md)) |
 
-Latest verified deploy: [run 49361472462](https://github.com/wjyi0615/Justick_AI/actions/runs/49361472462) at `a1fe986`, site https://wjyi0615.github.io/Justick_AI/
+Latest verified deploy: [run 49453135636](https://github.com/wjyi0615/Justick_AI/actions/runs/49453135636) at `9f03509` (first attempt failed on a katSale connect timeout; rerun of the failed job passed), site https://wjyi0615.github.io/Justick_AI/
 
 - 11 of 12 series published; onion/HIGH skipped (1 test sample in the latest 90 days).
-- 33 blocks (11 series × 1–7, 14, 28). Registry champions: XGBoost 11, HGB 8, DLinear 6, persistence 8.
-- Training and evaluation with three candidates: about 25 s in Actions ("Train and publish" step).
+- 33 blocks (11 series × 1–7, 14, 28). Registry champions: XGBoost 11, HGB 10, DLinear 5, persistence 7 (7 blocks re-decided under walk-forward).
+- Training and evaluation with three candidates and five walk-forward windows: 61 s in Actions ("Train and publish" step), about 25 s before walk-forward.
+- `forecast-log` branch created by this run: 352 rows as of 2026-12-14.
 - `mlflow.db` is about 13 MB (2.7 MB gzipped); the `mlflow-data` branch pack is about 4 MB after 23 commits.
 - Registry names are `justick-{crop}-{grade}-h{1-7|14|28}`. The earlier `justick-{crop}-{grade}`, `-h1` and `-h7` names are kept as history and no longer updated.
 
@@ -80,9 +82,10 @@ Latest verified deploy: [run 49361472462](https://github.com/wjyi0615/Justick_AI
 
 ## Next steps
 
-- Walk-forward evaluation with a recent-window veto: in progress ([decision 0002](decisions/0002-walk-forward.md)).
+- Alerts as GitHub Issues: failed runs, stale data (from `quality.json`), missed schedules; keep deploying on stored data when ingest fails.
+- Later: live-performance alert and automatic demotion once enough live forecasts mature.
 - Alerts on failed runs and stale data.
 - Scheduled runs often start hours late; manual dispatch is still used.
-- Watch `mlflow.db` growth; it is committed twice a day.
+- Watch `mlflow.db` growth (16 MB, mostly MLflow's own indexes; the `mlflow-data` pack is 4.8 MB after 25 commits). Dropping per-run forecast metrics saves about 6% of metric rows; a retention policy would be the next step.
 
 Known limits: no original Spring/MySQL deployment; daily retraining from scratch, no EWC; no original checkpoint reproduction. Model files are not stored; registry versions point to a model configuration plus the recorded data and code commits.

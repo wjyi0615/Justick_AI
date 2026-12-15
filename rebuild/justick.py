@@ -499,8 +499,6 @@ def log_mlflow(uri: str, run_dir: Path, metadata: dict, tags: dict | None = None
             h = r["horizon_days"]
             mlflow.log_metrics({f"h{h}_report_test_samples": r["test_samples"],
                                 **{f"h{h}_report_{method}_mae": r[method]["mae"] for method in ("baseline", "model")}})
-        forecast = pd.read_csv(run_dir / "forecast.csv")
-        mlflow.log_metrics({f"forecast_h{h}": float(v) for h, v in zip(forecast["horizon_days"], forecast["avg_price"])})
     return tracked.info.run_id
 
 

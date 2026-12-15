@@ -3,7 +3,9 @@ import argparse
 import contextlib
 import json
 import os
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 
@@ -12,6 +14,7 @@ from rebuild.justick import (CROPS, DATA_DIR, GRADES, MODEL_KEYS, InsufficientDa
 from app.backend.promotion import (block_ratio, choose, combine, current_champion, record_champion,
                                    registered_name)
 from app.backend.monitoring import backtest_rows, log_rows, merge_log, read_log
+from app.backend.quality import quality
 from app.backend.store import publish
 
 @contextlib.contextmanager
@@ -19,7 +22,7 @@ def batch_run(mlflow_uri, tags):
     """Parent MLflow run for one batch. Yields a registry client (None without MLflow)
     and a callback that records the batch outcome."""
     if not mlflow_uri:
-        yield None, lambda published, skipped: None
+        yield None, lambda published, skipped, checks: None
         return
     import mlflow
     mlflow.set_tracking_uri(mlflow_uri)
@@ -27,8 +30,11 @@ def batch_run(mlflow_uri, tags):
     with mlflow.start_run(run_name="batch"):
         mlflow.set_tags({**tags, "kind": "batch"})
 
-        def record(published, skipped):
-            mlflow.log_metrics({"published_series": published, "skipped_series": len(skipped)})
+        def record(published, skipped, checks):
+            mlflow.log_metrics({"published_series": published, "skipped_series": len(skipped),
+                                **{f"quality.{series}.{key}": value for series, q in checks.items()
+                                   for key, value in q.items() if not isinstance(value, str)}})
+            mlflow.set_tags({f"quality.{series}.latest_date": q["latest_date"] for series, q in checks.items()})
             mlflow.set_tag("skipped", "; ".join(skipped) or "none")
 
         yield mlflow.MlflowClient(), record
@@ -51,15 +57,20 @@ def select(series, metas, champions):
 
 
 def batch(source_dir, state_dir, crops=CROPS, grades=GRADES, as_of=None, mlflow_uri=None, mlflow_tags=None,
-          model_keys=MODEL_KEYS[:1], forecast_log=None):
-    """`forecast_log`: CSV that keeps every day's forecasts for monitoring; appended on success."""
+          model_keys=MODEL_KEYS[:1], forecast_log=None, today=None):
+    """`forecast_log`: CSV that keeps every day's forecasts for monitoring; appended on success.
+    `today` (default: now in Seoul) dates the data-quality checks written to quality.json."""
     tags = mlflow_tags or {}
+    today = today or datetime.now(ZoneInfo("Asia/Seoul")).date()
+    checks = {}
     with batch_run(mlflow_uri, tags) as (client, record):
         bundles, skipped, changes, logged = [], [], [], []
         for crop in crops:
             source = source_csv(crop, source_dir)
             for grade in grades:
                 metas = {}
+                series = load_series(source, grade, as_of)
+                checks[f"{crop}.{grade}"] = quality(series, today)
                 try:
                     for key in model_keys:
                         run_dir = run(crop, grade, source, state_dir / "runs", as_of=as_of,
@@ -68,7 +79,6 @@ def batch(source_dir, state_dir, crops=CROPS, grades=GRADES, as_of=None, mlflow_
                 except InsufficientData as exc:
                     skipped.append(f"{crop}/{grade}: {exc}")
                     continue
-                series = load_series(source, grade, as_of)
                 if any(sha256(source) != meta["dataset_sha256"] for meta in metas.values()):
                     raise RuntimeError("Source changed before publication")
                 names = {block_label(b): registered_name(crop, grade, block_label(b))
@@ -87,7 +97,8 @@ def batch(source_dir, state_dir, crops=CROPS, grades=GRADES, as_of=None, mlflow_
         if forecast_log:
             forecast_log.parent.mkdir(parents=True, exist_ok=True)
             log.to_csv(forecast_log, index=False)
-        record(len(bundles), skipped)
+        (state_dir / "quality.json").write_text(json.dumps({"checked_on": str(today), "series": checks}, indent=2))
+        record(len(bundles), skipped, checks)
         for name, meta, selection in changes if client else ():
             record_champion(client, name, selection["decision"], selection["mlflow_run_id"], {
                 **tags, "as_of": meta["as_of"], "reason": selection["reason"],

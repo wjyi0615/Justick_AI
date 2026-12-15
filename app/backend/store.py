@@ -4,7 +4,8 @@ import json
 import sqlite3
 from pathlib import Path
 
-LOG_COLUMNS = ["as_of", "crop", "grade", "horizon", "target_date", "model_key", "price", "published", "run_id"]
+LOG_COLUMNS = ["as_of", "crop", "grade", "horizon", "target_date", "model_key", "price", "published", "run_id",
+               "mlflow_run_id"]
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS prices (
@@ -30,7 +31,7 @@ CREATE TABLE IF NOT EXISTS backtest (
 CREATE TABLE IF NOT EXISTS forecast_log (
     as_of TEXT NOT NULL, crop TEXT NOT NULL, grade TEXT NOT NULL, horizon INTEGER NOT NULL,
     target_date TEXT NOT NULL, model_key TEXT NOT NULL, price REAL NOT NULL, published INTEGER NOT NULL,
-    run_id TEXT NOT NULL,
+    run_id TEXT NOT NULL, mlflow_run_id TEXT NOT NULL,
     PRIMARY KEY (as_of, crop, grade, horizon, model_key)
 );
 CREATE TABLE IF NOT EXISTS active (
@@ -80,7 +81,7 @@ def publish(path: Path, bundles: list, log=None):
                 db.execute("INSERT INTO active VALUES (?,?,?) ON CONFLICT(crop,grade) DO UPDATE SET run_id=excluded.run_id", (crop, grade, rid))
             if log is not None:
                 db.execute("DELETE FROM forecast_log")
-                db.executemany("INSERT INTO forecast_log VALUES (?,?,?,?,?,?,?,?,?)",
+                db.executemany("INSERT INTO forecast_log VALUES (?,?,?,?,?,?,?,?,?,?)",
                                [tuple(row.values()) for row in log[LOG_COLUMNS].to_dict("records")])
     finally:
         db.close()

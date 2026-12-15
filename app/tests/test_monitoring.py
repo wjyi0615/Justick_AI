@@ -20,7 +20,8 @@ def _candidate(tmp_path, key, prices, holdout):
                   "horizon_days": [1, 14]}).to_csv(run_dir / "forecast.csv", index=False)
     pd.DataFrame(holdout, columns=["origin_date", "target_date", "actual", "horizon_days", "prediction", "baseline",
                                    "fold", "trend"]).to_csv(run_dir / "holdout_predictions.csv", index=False)
-    return {"run_id": key, "run_dir": str(run_dir), "grade": "HIGH", "horizons": [1, 14], "evaluation": [], "report": []}
+    return {"run_id": key, "mlflow_run_id": f"ml-{key}", "run_dir": str(run_dir), "grade": "HIGH",
+            "horizons": [1, 14], "evaluation": [], "report": []}
 
 
 @pytest.fixture
@@ -46,6 +47,14 @@ def test_log_has_every_candidate_and_persistence_with_the_published_one_marked(c
     assert by.loc[(14, "persistence"), "price"] == 150 and by.loc[(14, "persistence"), "published"] == 1
     assert by.loc[(14, "hgb"), "target_date"] == "2026-12-24"
     assert set(rows["as_of"]) == {"2026-12-10"} and set(rows["run_id"]) == {"r1-selected"}
+    assert by.loc[(1, "xgb"), "mlflow_run_id"] == "ml-xgb" and by.loc[(1, "persistence"), "mlflow_run_id"] == ""
+
+
+def test_rows_logged_before_the_mlflow_column_merge_with_an_empty_id(candidates):
+    old = log_rows(SERIES, candidates, SELECTED).drop(columns="mlflow_run_id").assign(as_of="2026-12-09")
+    log = merge_log(old, log_rows(SERIES, candidates, SELECTED))
+    assert list(log.columns) == LOG_COLUMNS
+    assert set(log[log["as_of"] == "2026-12-09"]["mlflow_run_id"]) == {""}
 
 
 def test_a_rerun_on_the_same_day_replaces_that_day_only(candidates):
