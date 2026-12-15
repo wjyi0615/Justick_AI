@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 
-from rebuild.justick import (CROPS, DATA_DIR, GRADES, MODEL_KEYS, InsufficientData, block_label, load_series, run,
+from rebuild.justick import (CROPS, DATA_DIR, GRADES, MODEL_KEYS, InsufficientData, block_label, load_series, near_closures, run,
                              sha256, source_csv)
 from app.backend.promotion import (block_ratio, choose, combine, current_champion, record_champion,
                                    registered_name)
@@ -57,11 +57,14 @@ def select(series, metas, champions):
 
 
 def batch(source_dir, state_dir, crops=CROPS, grades=GRADES, as_of=None, mlflow_uri=None, mlflow_tags=None,
-          model_keys=MODEL_KEYS[:1], forecast_log=None, today=None):
+          model_keys=MODEL_KEYS[:1], forecast_log=None, today=None, keep_near_closures=False):
     """`forecast_log`: CSV that keeps every day's forecasts for monitoring; appended on success.
-    `today` (default: now in Seoul) dates the data-quality checks written to quality.json."""
+    `today` (default: now in Seoul) dates the data-quality checks written to quality.json.
+    Near-closure days are left out of training and forecasts unless `keep_near_closures`;
+    the published price history keeps them."""
     tags = mlflow_tags or {}
     today = today or datetime.now(ZoneInfo("Asia/Seoul")).date()
+    closures = frozenset() if keep_near_closures else near_closures(source_dir)
     checks = {}
     with batch_run(mlflow_uri, tags) as (client, record):
         bundles, skipped, changes, logged = [], [], [], []
@@ -71,10 +74,11 @@ def batch(source_dir, state_dir, crops=CROPS, grades=GRADES, as_of=None, mlflow_
                 metas = {}
                 series = load_series(source, grade, as_of)
                 checks[f"{crop}.{grade}"] = quality(series, today)
+                trading = series[~series["date"].isin(closures)].reset_index(drop=True)
                 try:
                     for key in model_keys:
                         run_dir = run(crop, grade, source, state_dir / "runs", as_of=as_of,
-                                      mlflow_uri=mlflow_uri, mlflow_tags=tags, model_key=key)
+                                      mlflow_uri=mlflow_uri, mlflow_tags=tags, model_key=key, excluded_days=closures)
                         metas[key] = {**json.loads((run_dir / "metadata.json").read_text()), "run_dir": str(run_dir)}
                 except InsufficientData as exc:
                     skipped.append(f"{crop}/{grade}: {exc}")
@@ -84,9 +88,9 @@ def batch(source_dir, state_dir, crops=CROPS, grades=GRADES, as_of=None, mlflow_
                 names = {block_label(b): registered_name(crop, grade, block_label(b))
                          for b in next(iter(metas.values()))["blocks"]}
                 champions = {label: current_champion(client, name) if client else None for label, name in names.items()}
-                meta, forecast = select(series, metas, champions)
+                meta, forecast = select(trading, metas, champions)
                 bundles.append((series, meta, forecast, backtest_rows(metas, meta)))
-                logged.append(log_rows(series, metas, meta))
+                logged.append(log_rows(trading, metas, meta))
                 for label, name in names.items():
                     if meta["selection"]["blocks"][label]["decision"] != champions[label]:
                         changes.append((name, meta, meta["selection"]["blocks"][label]))
@@ -123,13 +127,15 @@ def main():
                         help="MLflow tracking URI; needs rebuild/requirements-mlflow.txt")
     parser.add_argument("--mlflow-tag", action="append", default=[], metavar="KEY=VALUE",
                         help="Lineage tag for the batch and every series run")
+    parser.add_argument("--keep-near-closures", action="store_true",
+                        help="Train on near-closure days too (for comparison)")
     parser.add_argument("--forecast-log", type=Path,
                         help="CSV of every day's forecasts, appended after a successful publish")
     args = parser.parse_args()
     tags = dict(tag.split("=", 1) for tag in args.mlflow_tag)
     batch(args.source_dir, args.state_dir, args.crop or CROPS, args.grade or GRADES, args.as_of,
           args.mlflow_uri, tags, tuple(args.model or MODEL_KEYS[:1]),
-          args.forecast_log)
+          args.forecast_log, keep_near_closures=args.keep_near_closures)
 
 if __name__ == "__main__":
     main()

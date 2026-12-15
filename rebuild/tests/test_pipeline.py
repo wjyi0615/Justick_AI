@@ -5,7 +5,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from rebuild.justick import FEATURES, Windows, load_series, make_examples, make_features, run, sha256, split_examples
+from rebuild.justick import (FEATURES, Windows, load_series, make_examples, make_features, near_closures, run, sha256,
+                             split_examples)
 
 
 def sample(n=240):
@@ -114,3 +115,36 @@ def test_walk_forward_selects_on_earlier_windows_and_reports_on_the_last(tmp_pat
         assert r["test_samples"] == len(rows) >= 2 and r["train_last_target"] <= meta["report_cutoff"]
     # Trend baseline: the last seven observations' change, known at the origin.
     assert holdout.trend.notna().all()
+
+
+def market_dir(tmp_path, totals):
+    """Two crops whose intake adds up to `totals` per day."""
+    days = pd.date_range("2026-01-01", periods=len(totals))
+    for crop in ("cabbage", "radish"):
+        pd.DataFrame({"year": days.year, "month": days.month, "day": days.day, "intake": np.array(totals) / 2,
+                      "avg_price": 1000, "rate": "SPECIAL"}).to_csv(tmp_path / f"{crop}_separated.csv", index=False)
+    return days
+
+
+def test_near_closures_are_market_wide_and_judged_on_earlier_days_only(tmp_path):
+    totals = [100.0] * 30
+    totals[2] = 1.0     # too little history to judge
+    totals[25] = 5.0    # under 10% of the usual: near closure
+    totals[27] = 20.0   # thin, not a closure
+    days = market_dir(tmp_path, totals)
+    assert near_closures(tmp_path, ("cabbage", "radish")) == {days[25]}
+    # A huge later day does not change the verdict on earlier ones.
+    market_dir(tmp_path, totals + [10_000.0])
+    assert days[25] in near_closures(tmp_path, ("cabbage", "radish"))
+
+
+def test_run_leaves_out_excluded_days_as_origins_and_targets(tmp_path):
+    s = sample(400)
+    excluded = frozenset([s.date.iloc[300], s.date.iloc[370]])
+    meta = json.loads((run("cabbage", "SPECIAL", csv_for(tmp_path, s), tmp_path / "runs",
+                           Windows(folds=3, fold_days=30, report_days=60), excluded_days=excluded)
+                       / "metadata.json").read_text())
+    holdout = pd.read_csv(tmp_path / "runs" / meta["run_id"] / "holdout_predictions.csv",
+                          parse_dates=["origin_date", "target_date"])
+    assert not holdout.origin_date.isin(excluded).any() and not holdout.target_date.isin(excluded).any()
+    assert meta["excluded_days"] == sorted(str(d.date()) for d in excluded)

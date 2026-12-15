@@ -77,6 +77,25 @@ def source_csv(crop: str, data_dir: Path = DATA_DIR) -> Path:
     return data_dir / f"{crop}_separated.csv"
 
 
+# A market day whose total intake over all crops is under this share of the median of the
+# previous CLOSURE_WINDOW market days is a near closure: a handful of trades on a closed day.
+CLOSURE_SHARE = 0.1
+CLOSURE_WINDOW = 20
+
+
+def near_closures(data_dir: Path, crops=CROPS) -> frozenset[pd.Timestamp]:
+    """Near-closure days for the whole market, each judged on earlier days only.
+    Their prices come from a few trades; training and forecasts leave them out."""
+    frames = [pd.read_csv(source_csv(crop, data_dir), usecols=["year", "month", "day", "intake"])
+              for crop in crops if source_csv(crop, data_dir).exists()]
+    if not frames:
+        return frozenset()
+    data = pd.concat(frames, ignore_index=True)
+    totals = data.groupby(pd.to_datetime(data[["year", "month", "day"]]))["intake"].sum().sort_index()
+    usual = totals.shift(1).rolling(CLOSURE_WINDOW, min_periods=5).median()
+    return frozenset(totals.index[totals < CLOSURE_SHARE * usual])
+
+
 def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -482,6 +501,7 @@ def log_mlflow(uri: str, run_dir: Path, metadata: dict, tags: dict | None = None
         mlflow.log_params({"crop": metadata["crop"], "grade": metadata["grade"],
                            "cutoff": metadata["cutoff"], "report_cutoff": metadata["report_cutoff"],
                            "windows": json.dumps(metadata["windows"], sort_keys=True),
+                           "excluded_days": len(metadata["excluded_days"]),
                            "dataset_sha256": metadata["dataset_sha256"],
                            "code_commit": metadata["git"]["commit"] or "unknown",
                            "training_code_sha256": metadata["training_code_sha256"],
@@ -509,7 +529,8 @@ def _evaluation(rows: pd.DataFrame) -> dict:
 def run(crop: str, grade: str, source: Path, out: Path, windows: Windows = Windows(),
         blocks: tuple[tuple[int, ...], ...] = BLOCKS, as_of: str | None = None,
         mlflow_uri: str | None = None, model_key: str = MODEL_KEYS[0],
-        mlflow_tags: dict | None = None) -> Path:
+        mlflow_tags: dict | None = None, excluded_days: frozenset = frozenset()) -> Path:
+    """`excluded_days` (near closures) are left out as origins, targets and inputs."""
     horizons = [h for block in blocks for h in block]
     if not horizons or any(h < 1 for h in horizons) or len(set(horizons)) != len(horizons):
         raise ValueError("Horizons must be positive and unique")
@@ -521,6 +542,8 @@ def run(crop: str, grade: str, source: Path, out: Path, windows: Windows = Windo
     series = load_series(source, grade, as_of)
     if sha256(source) != digest:
         raise RuntimeError("Input file changed while reading")
+    excluded = sorted(str(d.date()) for d in series["date"] if d in excluded_days)
+    series = series[~series["date"].isin(excluded_days)].reset_index(drop=True)
     features = make_features(series)
     if features.empty:
         raise InsufficientData("Insufficient history for features")
@@ -591,7 +614,8 @@ def run(crop: str, grade: str, source: Path, out: Path, windows: Windows = Windo
         "training_code_sha256": sha256(Path(__file__)),
         "source_rows_for_grade": len(series), "first_date": str(series["date"].min().date()),
         "as_of": str(latest.date()), "cutoff": str(cutoffs[0][1].date()), "report_cutoff": str(cutoffs[-1][1].date()),
-        "windows": asdict(windows), "folds": [{"fold": f, "cutoff": str(c.date()), "end": str(e.date())} for f, c, e in cutoffs],
+        "windows": asdict(windows), "excluded_days": excluded,
+        "folds": [{"fold": f, "cutoff": str(c.date()), "end": str(e.date())} for f, c, e in cutoffs],
         "horizons": horizons, "blocks": [list(b) for b in blocks], "features": columns, "seed": SEED,
         "model": {"LSTMForecaster": "LSTM"}.get(type(estimator).__name__, type(estimator).__name__), "model_key": model_key, "model_params": params,
         "versions": versions,
