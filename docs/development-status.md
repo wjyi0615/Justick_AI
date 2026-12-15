@@ -68,8 +68,9 @@ Same merge rule as above (squash, pinned to the PR head, all checks passed).
 | [#40](https://github.com/wjyi0615/Justick_AI/pull/40) | `9f03509` | Walk-forward windows and a recent-window veto ([decision 0002](decisions/0002-walk-forward.md)) |
 | [#41](https://github.com/wjyi0615/Justick_AI/pull/41) | `43fc655` | Data quality per series; forecast log rows point to MLflow runs |
 | [#42](https://github.com/wjyi0615/Justick_AI/pull/42) | `c8620f0` | GitHub issue alerts on the Garak market calendar; ingest failure no longer blocks deploy; `watchdog.yml` |
+| [#43](https://github.com/wjyi0615/Justick_AI/pull/43) | `5af49da` | The latest week is fetched again (settlement corrections) |
 
-Latest verified deploy: [run 49453135636](https://github.com/wjyi0615/Justick_AI/actions/runs/49453135636) at `9f03509` (first attempt failed on a katSale connect timeout; rerun of the failed job passed), site https://wjyi0615.github.io/Justick_AI/
+Latest verified deploy: [run 49577928018](https://github.com/wjyi0615/Justick_AI/actions/runs/49577928018) at `5af49da` (scheduled; data through 2026-12-15, 54 crop-days fetched including the refetched week), site https://wjyi0615.github.io/Justick_AI/
 
 - 11 of 12 series published; onion/HIGH skipped (1 test sample in the latest 90 days).
 - 33 blocks (11 series × 1–7, 14, 28). Registry champions: XGBoost 11, HGB 10, DLinear 5, persistence 7 (7 blocks re-decided under walk-forward).
@@ -84,10 +85,9 @@ Latest verified deploy: [run 49453135636](https://github.com/wjyi0615/Justick_AI
 
 ## Next steps
 
-- Alerts as GitHub Issues: in progress (failed steps, market data delay on the Garak calendar, missed schedules via `watchdog.yml`; ingest failure no longer blocks deploy).
-- Fix: a day fetched while its night auction was still settling is never fetched again (2026-12-12: cabbage special 5.6 t against 500–1,000 t on other Saturdays, radish missing).
+- Alerts: the first scheduled run ([49577928018](https://github.com/wjyi0615/Justick_AI/actions/runs/49577928018)) and a manual watchdog ([49580740514](https://github.com/wjyi0615/Justick_AI/actions/runs/49580740514)) ran with every alert quiet; no issue opened yet.
+- Near-closure days: 20 days since 2018 with total intake under 10% of the usual (mostly Saturdays, e.g. 2026-12-12: cabbage special 5.6 t, no radish). katSale returns the same on refetch, so they are real; the site flags them as thin days but training keeps them. Treating them as closures is an open modelling decision.
 - Later: live-performance alert and automatic demotion once enough live forecasts mature.
-- Alerts on failed runs and stale data.
 - Scheduled runs often start hours late; manual dispatch is still used.
 - Watch `mlflow.db` growth (16 MB, mostly MLflow's own indexes; the `mlflow-data` pack is 4.8 MB after 25 commits). Dropping per-run forecast metrics saves about 6% of metric rows; a retention policy would be the next step.
 
