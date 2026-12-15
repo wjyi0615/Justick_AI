@@ -44,6 +44,7 @@ export const isThin = row => Number.isFinite(row?.intake) && row.usual_intake > 
 
 // Each horizon block (1–7, 14, 28 days) is chosen on its own; persistence means the gate
 // withheld a model forecast for that block.
+export const MODEL_NAMES = { 'hist-gradient-boosting': 'HGB', xgboost: 'XGBoost', dlinear: 'DLinear', lstm: 'LSTM', persistence: '직전 가격' };
 export const blockLabel = label => `${label.replace('-', '~')}일`;
 export const horizonChoice = (forecast, horizon) =>
   Object.values(forecast?.selection?.blocks || {}).find(block => block.horizons.includes(Number(horizon)));

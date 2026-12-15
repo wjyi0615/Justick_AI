@@ -1,8 +1,7 @@
 import React from 'react';
-import { blockLabel, money, useRequest } from '../lib/api';
+import { MODEL_NAMES, blockLabel, money, useRequest } from '../lib/api';
 import RequestState from './RequestState';
 
-const modelNames = { 'hist-gradient-boosting': 'HGB', xgboost: 'XGBoost', dlinear: 'DLinear', lstm: 'LSTM', persistence: '직전 가격' };
 const reasons = {
   'first selection': '첫 선정',
   'champion kept': '기존 모델 유지',
@@ -18,9 +17,9 @@ function Selection({ selection }) {
     <div className="table-wrap"><table><thead><tr><th>예측 기간</th><th>게시 모델</th><th>선택 이유</th><th>후보 점수 (직전 가격 대비 MAE 비율의 기간 평균, 1 미만이어야 게시)</th></tr></thead>
       <tbody>{Object.entries(selection.blocks).map(([label, choice]) => <tr key={label}>
         <td>{blockLabel(label)}</td>
-        <td>{modelNames[choice.decision] || choice.decision}</td>
+        <td>{MODEL_NAMES[choice.decision] || choice.decision}</td>
         <td>{reasons[choice.reason] || choice.reason}</td>
-        <td>{Object.entries(choice.candidates).map(([key, value]) => `${modelNames[key] || key} ${score(value)}`).join(', ')}</td>
+        <td>{Object.entries(choice.candidates).map(([key, value]) => `${MODEL_NAMES[key] || key} ${score(value)}`).join(', ')}</td>
       </tr>)}</tbody>
     </table></div>
     {Object.values(selection.blocks).some(choice => choice.decision === 'persistence') && <p>직전 가격으로 표시된 기간은 모든 후보 모델이 직전 가격보다 정확하지 않아 예측을 게시하지 않은 기간입니다.</p>}

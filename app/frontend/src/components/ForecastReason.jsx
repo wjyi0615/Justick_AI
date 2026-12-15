@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
-import { money, number, publishedForecasts } from '../lib/api';
+import { MODEL_NAMES, money, number, publishedForecasts } from '../lib/api';
 
-const MODEL = { 'hist-gradient-boosting': 'HGB', xgboost: 'XGBoost', dlinear: 'DLinear', lstm: 'LSTM' };
 const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토'];
 
 // Plain-language names for the input groups the batch explains (rebuild/justick.py GROUPS).
@@ -34,7 +33,7 @@ export default function ForecastReason({ forecast, latest }) {
     <div className="reason-tabs" role="group" aria-label="예측 기간">
       {points.map(p => <button key={p.horizon} type="button" aria-pressed={p === point} className={p === point ? 'active' : ''} onClick={() => setChosen(p.horizon)}>{p.horizon}일 후</button>)}
     </div>
-    <p className="reason-title"><strong>{point.horizon}일 후 예측 {money(point.price)}</strong> · 모델 {MODEL[forecast.horizon_models?.[point.horizon]] || ''}</p>
+    <p className="reason-title"><strong>{point.horizon}일 후 예측 {money(point.price)}</strong> · 모델 {MODEL_NAMES[forecast.horizon_models?.[point.horizon]] || ''}</p>
     <table>
       <tbody>
         <tr className="reason-base"><th scope="row">{reason.method === 'linear' ? '출발점: 오늘 가격' : '출발점: 2018년~ 평균 예측'}</th><td colSpan={2}>{money(reason.base)}</td></tr>

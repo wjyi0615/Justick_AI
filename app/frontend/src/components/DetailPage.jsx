@@ -8,6 +8,7 @@ import StockChart, { RANGES } from './StockChart';
 import ForecastReason from './ForecastReason';
 import PriceTable from './PriceTable';
 import ExperimentPanel from './ExperimentPanel';
+import PerformancePanel from './PerformancePanel';
 import RequestState from './RequestState';
 import { hasGrade, source } from '../data/source';
 
@@ -56,6 +57,7 @@ function Detail({ item, grade }) {
         <RequestState request={series} empty={series.data?.length === 0} />
         {series.data?.length > 0 && <PriceTable rows={series.data} forecast={forecast.data} period={period} />}
     </GraphSection>
+    <PerformancePanel item={item} grade={grade} />
     <p className="historical-note">{source.note(latest?.label || '관측일 확인 중')}</p>
     <ExperimentPanel item={item} grade={grade} forecast={forecast} />
   </PageWrapper>;
