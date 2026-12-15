@@ -56,7 +56,8 @@ def test_registry_records_a_champion_per_horizon_once_and_keeps_it_on_the_same_d
         champion = client.get_model_version_by_alias(name, "champion")
         assert len(versions) == 1 and champion.version == versions[0].version
         assert champion.tags["trigger"] == "test1"
-        assert champion.tags["reason"] in ("first selection", "no candidate beat persistence")
+        assert champion.tags["reason"] in ("first selection", "no candidate beat persistence",
+                                             "lost to persistence in the recent window")
         assert blocks[label]["decision"] == champion.tags["model_key"]
         assert blocks[label]["previous_champion"] == champion.tags["model_key"]
         if champion.tags["model_key"] != "persistence":

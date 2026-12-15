@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS forecasts (
 CREATE TABLE IF NOT EXISTS backtest (
     crop TEXT NOT NULL, grade TEXT NOT NULL, horizon INTEGER NOT NULL, origin_date TEXT NOT NULL,
     target_date TEXT NOT NULL, actual REAL NOT NULL, prediction REAL NOT NULL, baseline REAL NOT NULL,
-    model_key TEXT NOT NULL,
+    trend REAL NOT NULL, model_key TEXT NOT NULL,
     PRIMARY KEY (crop, grade, horizon, origin_date)
 );
 CREATE TABLE IF NOT EXISTS forecast_log (
@@ -73,9 +73,9 @@ def publish(path: Path, bundles: list, log=None):
                     (rid, int(r.horizon_days), f"{int(r.year):04d}-{int(r.month):02d}-{int(r.day):02d}", float(r.avg_price))
                     for r in forecast.itertuples(index=False)])
                 db.execute("DELETE FROM backtest WHERE crop=? AND grade=?", (crop, grade))
-                db.executemany("INSERT INTO backtest VALUES (?,?,?,?,?,?,?,?,?)", [
+                db.executemany("INSERT INTO backtest VALUES (?,?,?,?,?,?,?,?,?,?)", [
                     (crop, grade, int(r.horizon), str(r.origin_date)[:10], str(r.target_date)[:10],
-                     float(r.actual), float(r.prediction), float(r.baseline), r.model_key)
+                     float(r.actual), float(r.prediction), float(r.baseline), float(r.trend), r.model_key)
                     for r in backtest.itertuples(index=False)])
                 db.execute("INSERT INTO active VALUES (?,?,?) ON CONFLICT(crop,grade) DO UPDATE SET run_id=excluded.run_id", (crop, grade, rid))
             if log is not None:

@@ -11,8 +11,8 @@
 ```mermaid
 flowchart LR
     API["공공데이터포털<br/>aT 정산정보 API"] -->|"매일 수집 · 재시도<br/>정정 거래 제외"| MD[("market-data 브랜치<br/>품목별 CSV")]
-    MD --> T["학습·평가<br/>HGB · XGBoost · DLinear<br/>같은 holdout, 1~7·14·28일"]
-    T --> G{"승격 게이트<br/>직전 가격보다 정확한가<br/>champion보다 2% 넘게 나은가"}
+    MD --> T["학습·평가<br/>HGB · XGBoost · DLinear<br/>walk-forward, 1~7·14·28일"]
+    T --> G{"승격 게이트<br/>선정 구간과 최근 60일 모두<br/>직전 가격보다 정확한가"}
     T -->|"run · 지표 · 계보"| ML[("mlflow-data 브랜치<br/>MLflow SQLite")]
     G -->|"champion 별칭"| ML
     G -->|"게시할 예측"| S["FastAPI 응답을<br/>정적 JSON으로 내보내기"]
@@ -22,10 +22,10 @@ flowchart LR
 | 단계 | 구현 |
 | --- | --- |
 | 수집 | [`app/ingest/kat_sale.py`](app/ingest/kat_sale.py): 가락시장(110001) 품목·일자별 정산 거래를 등급별 물량가중 평균가와 거래량(톤)으로 집계. 이미 받은 날짜는 건너뛰어 호출 한도에 걸려도 다음 실행이 이어 받음 |
-| 학습·평가 | [`rebuild/justick.py`](rebuild/justick.py): 시간순 holdout(최근 90일), 정확한 달력 날짜 기준 1~7일·14일·28일 예측(1~7일은 후보마다 모델 하나), persistence 대비 MAE·RMSE·R². 모델은 `MODELS` 표 한 곳에 등록 |
-| 승격 | [`app/backend/promotion.py`](app/backend/promotion.py): 점수 = 기간별 `모델 MAE ÷ 직전 가격 MAE` 평균. 1 이상이면 게시하지 않고, 모든 후보가 탈락하면 직전 가격을 그렇게 표시해 게시 |
+| 학습·평가 | [`rebuild/justick.py`](rebuild/justick.py): walk-forward 평가(30일 선정 구간 4개 + 최근 60일 확인 구간, 구간마다 그 전 데이터로만 학습), 정확한 달력 날짜 기준 1~7일·14일·28일 예측(1~7일은 후보마다 모델 하나), persistence 대비 MAE·RMSE·R². 모델은 `MODELS` 표 한 곳에 등록 |
+| 승격 | [`app/backend/promotion.py`](app/backend/promotion.py): 점수 = 기간별 `모델 MAE ÷ 직전 가격 MAE` 평균. 선정 구간과 최근 60일 모두 1 미만이어야 게시하고, 모든 후보가 탈락하면 직전 가격을 그렇게 표시해 게시 |
 | 메타데이터 | 배치를 상위 run, 시리즈를 하위 run으로 MLflow에 기록. 데이터·코드 커밋, 실행 주소, 지표, 예측값, 라이브러리 버전. champion이 바뀔 때마다 레지스트리 버전 생성 |
-| 실적 모니터링 | [`app/backend/monitoring.py`](app/backend/monitoring.py): 매일 모든 후보와 직전 가격의 예측을 `forecast-log` 브랜치에 쌓고, 대상일 가격이 들어오면 채점. 게시 모델의 검증 구간(holdout) 날짜별 예측과 따로 보여 줌 |
+| 실적 모니터링 | [`app/backend/monitoring.py`](app/backend/monitoring.py): 매일 모든 후보와 직전 가격의 예측을 `forecast-log` 브랜치에 쌓고, 대상일 가격이 들어오면 채점. 게시 모델의 최근 60일 과거 재현과 따로 보여 줌 |
 | 배포 | [`.github/workflows/daily-site.yml`](.github/workflows/daily-site.yml): 수집 → 학습 → 정적 빌드 → Pages. 어느 단계든 실패하면 배포하지 않아 이전 사이트 유지 |
 
 ## 수치 (2026-12-15 [실행 49361472462](https://github.com/wjyi0615/Justick_AI/actions/runs/49361472462) 기준)
@@ -36,8 +36,9 @@ flowchart LR
 | 예측 단위 | 시리즈마다 1~7일·14일·28일 3개 묶음 = 33개. 묶음마다 직전 가격보다 정확한 후보만 게시 |
 | 게시된 예측의 출처 (33개 묶음) | XGBoost 11 · HGB 8 · DLinear 6 · 직전 가격 8 (모든 후보가 직전 가격보다 부정확해 게이트가 막은 묶음) |
 | 데이터 | 2018-01-03 ~ 2026-12-14, 빠진 거래일 없음. API 조회 가능 기간 처음부터 품목·일자당 1회 이상 호출 |
+| walk-forward 효과 (12/14 데이터, [결정 0002](docs/decisions/0002-walk-forward.md)) | 고를 때 쓴 구간에서는 33개 묶음 모두 직전 가격보다 나았지만(평균 점수 0.84), 고를 때 안 쓴 최근 60일에서는 22개만 나았음(평균 0.98). 최근 60일 거부권으로 7개 묶음을 직전 가격으로 보류 |
 | 데이터 확장 효과 (12/12 측정) | 2022–2024 백필 후 학습 표본 약 1,410 → 2,170개(1일 예측 기준). 7일 예측이 직전 가격보다 나은 시리즈 6 → 8개. 무 특·토마토는 오히려 점수가 나빠짐 |
-| 학습 시간 | 후보 3개 × 11개 시리즈 학습·평가·설명 약 25초 (GitHub Actions) |
+| 학습 시간 | 후보 3개 × 11개 시리즈 학습·평가·설명 약 25초 (GitHub Actions, walk-forward 이전). walk-forward 이후 로컬 2코어 약 57초 |
 | 비용 | 0원 (공공 API 무료, GitHub Actions·Pages) |
 
 ## 운영하며 해결한 문제
@@ -89,8 +90,8 @@ python -m app.backend.batch --source-dir app-state/market \
 `mlflow-data` 브랜치의 `mlflow.db`(SQLite) 하나에 모든 값이 들어 있습니다. 모델 파일과 artifact는 저장하지 않습니다(MLflow가 artifact 위치를 절대 경로로 저장해 실행 서버 밖에서 깨지기 때문).
 
 - 태그: `market_data_commit`, `code_commit`, `workflow_run`, `trigger`, `source`, `version.*`
-- 파라미터: 품목·등급, 모델 키와 하이퍼파라미터, 데이터·학습 코드 SHA-256, holdout 기준일
-- 지표: 예측 기간(`h1`~`h7`, `h14`, `h28`)별 모델과 persistence의 MAE·RMSE·R², 학습·평가 표본 수, `forecast_h*`
+- 파라미터: 품목·등급, 모델 키와 하이퍼파라미터, 데이터·학습 코드 SHA-256, walk-forward 구간 설정과 기준일
+- 지표: 예측 기간(`h1`~`h7`, `h14`, `h28`)별 모델과 persistence의 MAE·RMSE·R²(선정 구간 합산), 최근 60일 MAE(`h*_report_*`), 학습·평가 표본 수, `forecast_h*`
 - 배치 run: 게시·건너뛴 시리즈 수와 이유. 학습이 실패한 배치도 기록
 - 레지스트리 `justick-{품목}-{등급}-h{1-7|14|28}`: 묶음마다 `champion` 별칭, 버전 태그에 선택 이유·이전 champion·후보 점수·학습 데이터 커밋. 예측 단위를 바꾸기 전의 `justick-{품목}-{등급}`, `-h1`, `-h7`은 이력으로 남겨 두고 더 이상 갱신하지 않습니다.
 
@@ -108,7 +109,7 @@ runs[runs["metrics.h7_model_mae"] < runs["metrics.h7_baseline_mae"]][["tags.crop
 
 ### 모델 선택과 승격 기준
 
-- 후보(매일 실행: HGB, XGBoost, DLinear)를 같은 holdout으로 평가하고, 1~7일·14일·28일 묶음마다 점수(묶음 안 기간별 `모델 MAE ÷ 직전 가격 MAE` 평균)가 1 이상이면 게시하지 않습니다.
+- 후보(매일 실행: HGB, XGBoost, DLinear)를 같은 walk-forward 구간으로 평가합니다. 1~7일·14일·28일 묶음마다 점수(묶음 안 기간별 `모델 MAE ÷ 직전 가격 MAE` 평균)를 선정 구간(30일 × 4)과 최근 60일에서 각각 계산하고, 둘 다 1 미만인 후보 중 선정 구간 점수가 가장 좋은 모델을 게시합니다.
 - 한 묶음의 후보가 모두 탈락하면 그 묶음은 마지막 관측 가격을 예측값으로 게시하고, 상세 화면의 "ML 실험 및 모델 성능"에 이유와 후보 점수를 보여 줍니다.
 - 현재 champion이 여전히 1 미만이면 다른 후보가 2% 넘게 좋을 때만 교체해 매일 모델이 바뀌는 것을 막습니다.
 - 로컬 배치는 `--model`을 반복해 후보를 지정합니다. 지정하지 않으면 HGB 하나만 평가합니다.
@@ -117,9 +118,9 @@ runs[runs["metrics.h7_model_mae"] < runs["metrics.h7_baseline_mae"]][["tags.crop
 
 상세 화면의 "예측 실적"은 두 기록을 섞지 않고 나란히 보여 줍니다.
 
-- **검증 구간 (과거 재현)**: 최근 90일을 학습에서 빼고, 그 이전 데이터로만 학습한 모델이 그 90일을 예측한 결과입니다. 게시 모델을 고를 때도 이 구간을 쓰므로 실전보다 좋게 나올 수 있습니다.
+- **최근 60일 확인 (과거 재현)**: 최근 60일을 학습에서 빼고, 그 이전 데이터로만 학습한 모델이 그 60일을 예측한 결과입니다. 모델 순위는 그 전 4개월로 정하지만, 이 60일에서도 직전 가격보다 나아야 게시하므로 약간 좋게 나올 수 있습니다.
 - **실전**: 매일 게시한 예측을 [`forecast-log`](https://github.com/wjyi0615/Justick_AI/tree/forecast-log) 브랜치의 `forecast_log.csv`에 기록하고, 대상일 경매 가격이 들어오면 채점합니다. 게시하지 않은 후보와 직전 가격도 같이 기록해, 후보끼리의 실전 오차도 비교합니다. 같은 기준일에 다시 실행하면 그날 기록만 바뀝니다.
-- 지표: 직전 가격의 평균 오차를 100%로 둔 오차 비율, 가격이 실제로 움직인 경우 중 방향 적중률, 건수. 실전 건수가 20건 미만이면 "표본 적음"으로 표시합니다.
+- 지표: 직전 가격의 평균 오차를 100%로 둔 오차 비율, 가격이 실제로 움직인 경우 중 방향 적중률(최근 7거래일 흐름이 이어진다고 본 단순 추세의 적중률과 함께), 건수. 실전 건수가 20건 미만이면 "표본 적음"으로 표시합니다.
 - 실전 기록은 2026-12-15 실행부터 쌓입니다. 그 이전 MLflow 기록에서 되살리지는 않았습니다(당시 게시 모델 단위가 지금과 달라서).
 
 ### 학습 파이프라인 (`rebuild/`)
@@ -132,7 +133,7 @@ React + Vite UI는 원래 팀 [Justick_front](https://github.com/Cha-nu/Justick_
 
 ### 한계
 
-- 예측은 과거 데이터로 학습한 실험 결과이며, 게이트는 holdout에서 직전 가격보다 나은지를 볼 뿐 미래 정확도를 보장하지 않습니다.
+- 예측은 과거 데이터로 학습한 실험 결과이며, 게이트는 과거 구간에서 직전 가격보다 나은지를 볼 뿐 미래 정확도를 보장하지 않습니다.
 - 학습은 매일 처음부터 다시 하며, 2025년의 EWC 지속학습은 재현하지 않았습니다([이유](docs/decisions/0001-model-candidates.md)).
 - 백엔드는 FastAPI/SQLite로, 원래 Spring/MySQL과 다릅니다.
 

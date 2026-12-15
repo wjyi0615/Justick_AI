@@ -71,7 +71,7 @@ def verify_api(request):
                f"- Published series: {len(catalog)}\n"
                f"- Evaluated crop/grade/horizon combinations: {len(rows)}\n"
                f"- Gradient boosting lower MAE than persistence: {improved}/{len(rows)}\n"
-               "- Metrics are historical, fixed-model rolling-origin holdout results, not live accuracy.\n")
+               "- Metrics are historical walk-forward results (pooled selection windows), not live accuracy.\n")
     (OUT / "summary.md").write_text(summary, encoding="utf-8")
     print(summary)
 
@@ -119,9 +119,9 @@ def verify_browser(browser):
     expect(reason.get_by_text("출발점: 2018년~ 평균 예측", exact=False)).to_be_visible()
     expect(reason.get_by_text("실제 원인을 뜻하지는 않습니다", exact=False)).to_be_visible()
     record = page.get_by_role("region", name="예측 실적")
-    expect(record.get_by_text("검증 구간 (과거 재현)", exact=True)).to_be_visible()
+    expect(record.get_by_text("최근 60일 확인 (과거 재현)", exact=True)).to_be_visible()
     expect(record.get_by_text("첫 결과는 6/11에 나옵니다", exact=False)).to_be_visible()
-    backtest = record.get_by_role("figure", name="검증 구간 7일 예측과 실제 가격")
+    backtest = record.get_by_role("figure", name="최근 60일 확인 7일 예측과 실제 가격")
     expect(backtest).to_be_visible()
     expect(backtest.get_by_role("link", name="Charting by TradingView", exact=False)).to_have_count(1)
     expect(record.get_by_text("실제로 게시했던 예측이 아닙니다", exact=False)).to_be_visible()

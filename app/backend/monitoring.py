@@ -2,8 +2,9 @@
 
 The forecast log keeps every candidate's forecast and the persistence forecast for each
 as-of day, with the published one marked, so live error can be measured once actual
-prices arrive. The backtest keeps the published model's holdout predictions per date.
-Both are scored the same way against persistence (the last observed price).
+prices arrive. The backtest keeps the published model's predictions in the walk-forward
+report window, which model selection never sees. Both are scored the same way against
+persistence (the last observed price) and a trend baseline for direction.
 """
 from __future__ import annotations
 
@@ -14,7 +15,8 @@ import pandas as pd
 from app.backend.promotion import PERSISTENCE, persistence_bundle
 from app.backend.store import LOG_COLUMNS
 LOG_KEY = ["as_of", "crop", "grade", "horizon", "model_key"]
-BACKTEST_COLUMNS = ["horizon", "origin_date", "target_date", "actual", "prediction", "baseline", "model_key"]
+BACKTEST_COLUMNS = ["horizon", "origin_date", "target_date", "actual", "prediction", "baseline", "trend", "model_key"]
+REPORT_FOLD = "report"
 
 
 def _target(rows: pd.DataFrame) -> pd.Series:
@@ -48,8 +50,11 @@ def read_log(path: Path | None) -> pd.DataFrame | None:
 
 
 def backtest_rows(metas: dict, selected: dict) -> pd.DataFrame:
-    """Holdout predictions of the published model per horizon; persistence where it is published."""
-    holdouts = {key: pd.read_csv(Path(meta["run_dir"]) / "holdout_predictions.csv") for key, meta in metas.items()}
+    """Report-window predictions of the published model per horizon; persistence where it is published."""
+    holdouts = {}
+    for key, meta in metas.items():
+        rows = pd.read_csv(Path(meta["run_dir"]) / "holdout_predictions.csv")
+        holdouts[key] = rows[rows["fold"] == REPORT_FOLD]
     any_holdout = next(iter(holdouts.values()))
     frames = []
     for horizon, key in selected["horizon_models"].items():
@@ -61,25 +66,33 @@ def backtest_rows(metas: dict, selected: dict) -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True)[BACKTEST_COLUMNS]
 
 
+def _hit_rate(moved: pd.DataFrame, call: pd.Series) -> float | None:
+    return float((call * (moved["actual"] - moved["base"]) > 0).mean()) if len(moved) else None
+
+
 def scores(pairs: pd.DataFrame, direction: bool = True) -> dict:
     """MAE against persistence for rows of forecast, actual and base (the as-of price).
-    Direction is the share of moved prices whose direction the forecast got right."""
+    Direction is the share of moved prices whose direction the forecast got right;
+    trend_direction is the same for "the last seven observations' change continues"."""
     if pairs.empty:
-        return {"n": 0, "mae": None, "persistence_mae": None, "ratio": None, "direction": None}
+        return {"n": 0, "mae": None, "persistence_mae": None, "ratio": None, "direction": None,
+                "trend_direction": None}
     mae = float((pairs["forecast"] - pairs["actual"]).abs().mean())
     base_mae = float((pairs["base"] - pairs["actual"]).abs().mean())
     moved = pairs[pairs["actual"] != pairs["base"]]
-    hits = ((moved["forecast"] - moved["base"]) * (moved["actual"] - moved["base"]) > 0).mean()
+    trend = moved.dropna(subset=["trend"]) if "trend" in moved else moved.iloc[:0]
     return {"n": len(pairs), "mae": mae, "persistence_mae": base_mae,
             "ratio": mae / base_mae if base_mae else None,
-            "direction": float(hits) if direction and len(moved) else None}
+            "direction": _hit_rate(moved, moved["forecast"] - moved["base"]) if direction else None,
+            "trend_direction": _hit_rate(trend, trend["trend"]) if "trend" in moved else None}
 
 
 def report(blocks, live: pd.DataFrame, backtest: pd.DataFrame, latest: str) -> dict:
     """Backtest and live scores per horizon block, kept apart.
 
-    live: logged forecasts with `forecast`, `base` (price on the as-of day) and `actual`
-    (missing until the target day trades). backtest: the published model's holdout rows.
+    live: logged forecasts with `forecast`, `base` (price on the as-of day), `trend` (its change
+    over the seven observations before) and `actual` (missing until the target day trades).
+    backtest: the published model's report-window rows.
     """
     matured = live[live["actual"].notna()]
     published = live[live["published"] == 1]
