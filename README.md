@@ -28,6 +28,7 @@ flowchart LR
 | 실적 모니터링 | [`app/backend/monitoring.py`](app/backend/monitoring.py): 매일 모든 후보와 직전 가격의 예측을 `forecast-log` 브랜치에 쌓고, 대상일 가격이 들어오면 채점. 게시 모델의 최근 60일 과거 재현과 따로 보여 줌 |
 | 배포 | [`.github/workflows/daily-site.yml`](.github/workflows/daily-site.yml): 수집 → 학습 → 정적 빌드 → Pages. 수집이 실패하면 저장된 데이터로 계속하고, 학습이나 빌드가 실패하면 배포하지 않아 이전 사이트 유지 |
 | 알림 | [`app/backend/alerts.py`](app/backend/alerts.py): GitHub Issue(`alert` 라벨)로 실행 실패, 시장 데이터 지연(최신 거래일이 휴장일을 빼고 2거래일 이상 밀림), 실행 누락(성공 실행이 36시간 넘게 없음, [`watchdog.yml`](.github/workflows/watchdog.yml)이 6시간마다 확인). 알림마다 이슈 하나를 열어 두고 갱신하며, 해결되면 댓글을 달고 닫음 |
+| 거의 쉰 날 | [`rebuild/justick.py`](rebuild/justick.py) `near_closures`: 전 품목 반입량이 직전 20거래일 중앙값의 10% 미만인 날. 학습·평가·예측과 직전 가격 기준에서 빼고, 사이트 가격 기록에는 "거래 적음"으로 남김 |
 | 시장 달력 | [`app/backend/market_calendar.py`](app/backend/market_calendar.py): 가락시장 휴장일(일요일, 1월 1·2일, 설·추석 당일과 다음날·대체 휴일, 8월 첫 토요일). 공휴일과 다름: 그 밖의 공휴일과 설·추석 전날은 거래. 2018~2026 저장 데이터의 휴장 71일 중 61일을 맞히고, 거래일을 휴장으로 잘못 본 날은 없음 |
 
 ## 수치 (2026-12-15 [실행 49453135636](https://github.com/wjyi0615/Justick_AI/actions/runs/49453135636) 기준)
@@ -54,6 +55,7 @@ flowchart LR
 | 희소한 등급 하나 때문에 전체 게시 실패 | 양파 상 최근 90일 거래 2일 | 평가 불가 시리즈만 건너뛰고 나머지 게시 ([#14](https://github.com/wjyi0615/Justick_AI/pull/14), [#17](https://github.com/wjyi0615/Justick_AI/pull/17)) |
 | GitHub 예약 실행 누락 | 2026-12-11 06:31 실행 기록 없음 | 하루 두 번 실행, 이미 받은 날짜는 건너뜀 ([#15](https://github.com/wjyi0615/Justick_AI/pull/15)) |
 | 이미 받은 날은 다시 받지 않아, 나중에 정정된 정산이 반영되지 않음 | 정정 거래는 [#13](https://github.com/wjyi0615/Justick_AI/pull/13)에서 확인 | 최근 7일은 저장돼 있어도 다시 받음 ([#43](https://github.com/wjyi0615/Justick_AI/pull/43)). 2026-12-12(토) 배추 특 5.6t을 덜 받은 날로 의심했지만, 다시 받아도 같아 시장이 거의 쉰 날로 확인(2018 이후 전체 반입량이 평소의 10% 미만인 날 20일, 대부분 토요일) |
+| 시장이 거의 쉰 날의 몇 건짜리 가격에서 예측이 출발 | 2018년 이후 전체 반입량이 평소의 10% 미만인 날 20일. 그런 날에서 출발한 예측 오차 61%, 평소 20%. 최근 1년 중 12일 해당 | 그런 날은 학습·평가·예측에서 빼고 가격 기록에는 남김. 평균 정확도는 거의 같음 ([결정 0003](docs/decisions/0003-near-closure-days.md)) |
 | 매일 새로 학습한 모델을 무조건 게시 | 도입 당시 7일 예측이 직전 가격보다 나은 시리즈 11개 중 6개 | 승격 게이트와 MLflow 레지스트리 ([#18](https://github.com/wjyi0615/Justick_AI/pull/18), [#19](https://github.com/wjyi0615/Justick_AI/pull/19)) |
 
 ## 실행

@@ -86,7 +86,7 @@ Latest verified deploy: [run 49577928018](https://github.com/wjyi0615/Justick_AI
 ## Next steps
 
 - Alerts: the first scheduled run ([49577928018](https://github.com/wjyi0615/Justick_AI/actions/runs/49577928018)) and a manual watchdog ([49580740514](https://github.com/wjyi0615/Justick_AI/actions/runs/49580740514)) ran with every alert quiet; no issue opened yet.
-- Near-closure days: 20 days since 2018 with total intake under 10% of the usual (mostly Saturdays, e.g. 2026-12-12: cabbage special 5.6 t, no radish). katSale returns the same on refetch, so they are real; the site flags them as thin days but training keeps them. Treating them as closures is an open modelling decision.
+- Near-closure days left out of training and forecasts: in progress ([decision 0003](decisions/0003-near-closure-days.md)).
 - Later: live-performance alert and automatic demotion once enough live forecasts mature.
 - Scheduled runs often start hours late; manual dispatch is still used.
 - Watch `mlflow.db` growth (16 MB, mostly MLflow's own indexes; the `mlflow-data` pack is 4.8 MB after 25 commits). Dropping per-run forecast metrics saves about 6% of metric rows; a retention policy would be the next step.
