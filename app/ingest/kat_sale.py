@@ -121,18 +121,21 @@ def known_days(path: Path) -> set[date]:
 
 
 def ingest(fetch: Fetch, out_dir: Path, start: date | None, end: date, crops=tuple(ITEMS)) -> int:
-    """Fetch each missing (crop, day) and merge it. Returns the number of days fetched.
+    """Fetch each (crop, day) that is missing or recent and merge it. Returns the number of days fetched.
 
-    Without a start, each crop resumes a week before its latest stored day, or from FIRST_DAY.
+    Days within a week of the latest stored day are fetched again even if stored: a day
+    fetched while its night auction was still settling, or later corrected, would otherwise
+    stay partial (2026-12-12). Without a start, each crop resumes at that week, or FIRST_DAY.
     """
     out_dir.mkdir(parents=True, exist_ok=True)
     fetched = 0
     for crop in crops:
         path = out_dir / f"{crop}_separated.csv"
         done = known_days(path)
-        day = start or (max(done) - LOOKBACK if done else FIRST_DAY)
+        recent = max(done) - LOOKBACK if done else FIRST_DAY
+        day = start or recent
         while day <= end:
-            if day not in done:
+            if day not in done or day >= recent:
                 rows = daily_prices(fetch_day(fetch, crop, day), crop, day)
                 if rows:
                     merge_csv(path, rows)
