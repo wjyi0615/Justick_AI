@@ -1,5 +1,5 @@
 import json
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import pandas as pd
@@ -44,7 +44,25 @@ def test_fetch_day_follows_pages_for_one_market_crop_and_date():
         (GARAK, "2025-06-10", "11", "01")}
 
 
-def test_ingest_writes_a_series_the_pipeline_reads_and_skips_known_days(tmp_path):
+def test_a_recent_day_fetched_while_still_settling_is_fetched_again(tmp_path):
+    # 2026-12-12: fetched at 03:51 the next morning, the night auction was still settling,
+    # and the partial day was never fetched again. Recent days are now fetched again.
+    partial = {**FIXTURE, "items": {"item": [r for r in FIXTURE["items"]["item"] if r["grd_nm"] != "상"][:2]}}
+    responses = {"2025-06-10": partial}
+
+    def fetch(params):
+        return responses.get(params["cond[trd_clcln_ymd::EQ]"], {"items": {"item": []}, "totalCount": 0})
+
+    ingest(fetch, tmp_path, DAY, DAY, crops=("radish",))
+    assert set(pd.read_csv(tmp_path / "radish_separated.csv")["rate"]) == {"SPECIAL"}
+    responses["2025-06-10"] = FIXTURE
+    ingest(fetch, tmp_path, None, DAY + timedelta(days=1), crops=("radish",))
+    series = load_series(tmp_path / "radish_separated.csv", "SPECIAL")
+    assert series["avg_price"].tolist() == [10111]
+    assert set(pd.read_csv(tmp_path / "radish_separated.csv")["rate"]) == {"SPECIAL", "HIGH"}
+
+
+def test_ingest_writes_a_series_the_pipeline_reads_and_skips_settled_days(tmp_path):
     def fetch(params):
         if params["cond[trd_clcln_ymd::EQ]"] == "2025-06-10":
             return FIXTURE
@@ -55,13 +73,21 @@ def test_ingest_writes_a_series_the_pipeline_reads_and_skips_known_days(tmp_path
     assert series["date"].tolist() == [pd.Timestamp(DAY)]
     assert series["avg_price"].tolist() == [10111]
 
+    # The stored day is recent, so it is fetched again. Once a day more than a week later is
+    # stored, it counts as settled and an explicit request for it is skipped.
+    assert ingest(fetch, tmp_path, DAY, DAY, crops=("radish",)) == 1
+    stored = pd.read_csv(tmp_path / "radish_separated.csv")
+    later = DAY + timedelta(days=8)
+    pd.concat([stored, stored.assign(day=later.day)]).to_csv(tmp_path / "radish_separated.csv", index=False)
     assert ingest(fetch, tmp_path, DAY, DAY, crops=("radish",)) == 0
     csv = pd.read_csv(tmp_path / "radish_separated.csv")
+    csv = csv[csv["day"] == DAY.day]
+
     assert sorted(csv["rate"]) == ["HIGH", "SPECIAL"]
     assert csv["gap"].tolist() == [0, 0]
 
 
-def test_ingest_without_start_resumes_a_week_before_the_latest_stored_day(tmp_path):
+def test_ingest_without_start_resumes_a_week_before_the_latest_stored_day_and_fetches_it_again(tmp_path):
     requested = []
 
     def fetch(params):
@@ -72,9 +98,9 @@ def test_ingest_without_start_resumes_a_week_before_the_latest_stored_day(tmp_pa
 
     ingest(fetch, tmp_path, DAY, DAY, crops=("radish",))
     requested.clear()
-    assert ingest(fetch, tmp_path, None, date(2025, 6, 12), crops=("radish",)) == 9
+    assert ingest(fetch, tmp_path, None, date(2025, 6, 12), crops=("radish",)) == 10
     assert requested[0] == "2025-06-03" and requested[-1] == "2025-06-12"
-    assert "2025-06-10" not in requested
+    assert "2025-06-10" in requested  # stored, but recent
 
 
 def test_http_fetch_retries_a_read_timeout():

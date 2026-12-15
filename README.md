@@ -51,6 +51,7 @@ flowchart LR
 | 정산 정정 거래 때문에 평균가가 음수 | 감자 상 2021-04-03, 무 상 2018-02-24 | 금액·물량 0 이하 거래 제외, 해당 일자 재수집 ([#13](https://github.com/wjyi0615/Justick_AI/pull/13)) |
 | 희소한 등급 하나 때문에 전체 게시 실패 | 양파 상 최근 90일 거래 2일 | 평가 불가 시리즈만 건너뛰고 나머지 게시 ([#14](https://github.com/wjyi0615/Justick_AI/pull/14), [#17](https://github.com/wjyi0615/Justick_AI/pull/17)) |
 | GitHub 예약 실행 누락 | 2026-12-11 06:31 실행 기록 없음 | 하루 두 번 실행, 이미 받은 날짜는 건너뜀 ([#15](https://github.com/wjyi0615/Justick_AI/pull/15)) |
+| 밤 경매 정산이 끝나기 전에 받은 날이 그대로 남음 | 2026-12-12(토) 배추 특 5.6t, 다른 토요일 500~1,000t. 무는 그날 기록 없음 | 최근 7일은 저장돼 있어도 다시 받음 |
 | 매일 새로 학습한 모델을 무조건 게시 | 도입 당시 7일 예측이 직전 가격보다 나은 시리즈 11개 중 6개 | 승격 게이트와 MLflow 레지스트리 ([#18](https://github.com/wjyi0615/Justick_AI/pull/18), [#19](https://github.com/wjyi0615/Justick_AI/pull/19)) |
 
 ## 실행
