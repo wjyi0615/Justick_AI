@@ -78,7 +78,7 @@ Latest verified deploy: [run 49361472462](https://github.com/wjyi0615/Justick_AI
 
 ## Next steps
 
-- Performance monitoring: log every published and candidate forecast, join with actual prices, and show live error against persistence next to the holdout numbers. Holdout predictions per date are not stored yet; only summary metrics are.
+- Performance monitoring: in progress (forecast log on `forecast-log`, backtest per date, "예측 실적" section).
 - Walk-forward backtests to make the gate less sensitive to one 90-day window.
 - Alerts on failed runs and stale data.
 - Scheduled runs often start hours late; manual dispatch is still used.

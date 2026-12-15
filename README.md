@@ -25,6 +25,7 @@ flowchart LR
 | 학습·평가 | [`rebuild/justick.py`](rebuild/justick.py): 시간순 holdout(최근 90일), 정확한 달력 날짜 기준 1~7일·14일·28일 예측(1~7일은 후보마다 모델 하나), persistence 대비 MAE·RMSE·R². 모델은 `MODELS` 표 한 곳에 등록 |
 | 승격 | [`app/backend/promotion.py`](app/backend/promotion.py): 점수 = 기간별 `모델 MAE ÷ 직전 가격 MAE` 평균. 1 이상이면 게시하지 않고, 모든 후보가 탈락하면 직전 가격을 그렇게 표시해 게시 |
 | 메타데이터 | 배치를 상위 run, 시리즈를 하위 run으로 MLflow에 기록. 데이터·코드 커밋, 실행 주소, 지표, 예측값, 라이브러리 버전. champion이 바뀔 때마다 레지스트리 버전 생성 |
+| 실적 모니터링 | [`app/backend/monitoring.py`](app/backend/monitoring.py): 매일 모든 후보와 직전 가격의 예측을 `forecast-log` 브랜치에 쌓고, 대상일 가격이 들어오면 채점. 게시 모델의 검증 구간(holdout) 날짜별 예측과 따로 보여 줌 |
 | 배포 | [`.github/workflows/daily-site.yml`](.github/workflows/daily-site.yml): 수집 → 학습 → 정적 빌드 → Pages. 어느 단계든 실패하면 배포하지 않아 이전 사이트 유지 |
 
 ## 수치 (2026-12-15 [실행 49361472462](https://github.com/wjyi0615/Justick_AI/actions/runs/49361472462) 기준)
@@ -112,6 +113,15 @@ runs[runs["metrics.h7_model_mae"] < runs["metrics.h7_baseline_mae"]][["tags.crop
 - 현재 champion이 여전히 1 미만이면 다른 후보가 2% 넘게 좋을 때만 교체해 매일 모델이 바뀌는 것을 막습니다.
 - 로컬 배치는 `--model`을 반복해 후보를 지정합니다. 지정하지 않으면 HGB 하나만 평가합니다.
 
+### 예측 실적 모니터링
+
+상세 화면의 "예측 실적"은 두 기록을 섞지 않고 나란히 보여 줍니다.
+
+- **검증 구간 (과거 재현)**: 최근 90일을 학습에서 빼고, 그 이전 데이터로만 학습한 모델이 그 90일을 예측한 결과입니다. 게시 모델을 고를 때도 이 구간을 쓰므로 실전보다 좋게 나올 수 있습니다.
+- **실전**: 매일 게시한 예측을 [`forecast-log`](https://github.com/wjyi0615/Justick_AI/tree/forecast-log) 브랜치의 `forecast_log.csv`에 기록하고, 대상일 경매 가격이 들어오면 채점합니다. 게시하지 않은 후보와 직전 가격도 같이 기록해, 후보끼리의 실전 오차도 비교합니다. 같은 기준일에 다시 실행하면 그날 기록만 바뀝니다.
+- 지표: 직전 가격의 평균 오차를 100%로 둔 오차 비율, 가격이 실제로 움직인 경우 중 방향 적중률, 건수. 실전 건수가 20건 미만이면 "표본 적음"으로 표시합니다.
+- 실전 기록은 2026-12-15 실행부터 쌓입니다. 그 이전 MLflow 기록에서 되살리지는 않았습니다(당시 게시 모델 단위가 지금과 달라서).
+
 ### 학습 파이프라인 (`rebuild/`)
 
 시간 순서 학습·평가 분리, 정확한 달력 날짜 기준 1~7일·14일·28일 예측, 데이터·코드 해시와 학습 조건 기록, 예측·검증 CSV와 HTML 보고서를 생성합니다. 매일 후보 모델은 HGB, XGBoost, DLinear이며, 1~7일·14일·28일 묶음마다 직전 가격보다 정확한 후보만 게시합니다. LSTM(2025년 신경망 구성)도 같은 기준으로 비교해 봤지만, 이득에 비해 학습 시간이 20배 이상 늘어 매일 실행에서는 뺐습니다. 2025년의 EWC 지속학습과 4~6월 한정 학습은 재현하지 않았고, 이유는 [설계 결정 0001](docs/decisions/0001-model-candidates.md)에 있습니다. 실행법: [rebuild/README.md](rebuild/README.md)
@@ -142,7 +152,7 @@ Justick_AI/
 └── .github/              # CI, 매일 실행 워크플로, 데이터 브랜치 스크립트
 ```
 
-브랜치: `main`(코드), `market-data`(수집 CSV, 워크플로가 커밋), `mlflow-data`(MLflow DB, 워크플로가 커밋). 문서: [아키텍처](docs/architecture.md) · [개발 상태](docs/development-status.md) · [로드맵](docs/roadmap.md)
+브랜치: `main`(코드), `market-data`(수집 CSV), `mlflow-data`(MLflow DB), `forecast-log`(매일의 예측 기록). 데이터 브랜치는 워크플로가 커밋합니다. 문서: [아키텍처](docs/architecture.md) · [개발 상태](docs/development-status.md) · [로드맵](docs/roadmap.md)
 
 ## 2025년 캡스톤 원본
 

@@ -38,6 +38,11 @@ def verify_api(request):
         assert [p["horizon"] for p in result["forecasts"]] == expected
         for p in result["forecasts"]:
             assert date.fromisoformat(p["date"]) == date.fromisoformat(result["as_of"]) + timedelta(days=p["horizon"])
+        # Backtest per block is ready at once; the live record starts with this as-of day.
+        record = get("/api/performance/" + key)
+        assert [b["block"] for b in record["blocks"]] == ["1-7", "14", "28"]
+        assert all(b["backtest"]["n"] > 0 and b["live"]["n"] == 0 for b in record["blocks"])
+        assert record["live"]["first_as_of"] == result["as_of"] and record["live"]["matured"] == 0
             assert math.isfinite(p["price"]) and p["price"] >= 0
         for period in ("daily", "weekly", "monthly"):
             history = get("/api/series/" + key + "?period=" + period + "&limit=12")
@@ -113,6 +118,11 @@ def verify_browser(browser):
     expect(reason.get_by_role("button", name="14일 후", exact=True)).to_have_attribute("aria-pressed", "true")
     expect(reason.get_by_text("출발점: 2018년~ 평균 예측", exact=False)).to_be_visible()
     expect(reason.get_by_text("실제 원인을 뜻하지는 않습니다", exact=False)).to_be_visible()
+    record = page.get_by_role("region", name="예측 실적")
+    expect(record.get_by_text("검증 구간 (과거 재현)", exact=True)).to_be_visible()
+    expect(record.get_by_text("첫 결과는 6/11에 나옵니다", exact=False)).to_be_visible()
+    expect(record.get_by_role("figure", name="검증 구간 7일 예측과 실제 가격")).to_be_visible()
+    expect(record.get_by_text("실제로 게시했던 예측이 아닙니다", exact=False)).to_be_visible()
     assert table.locator("tbody tr:not(.forecast-row)").count() == 10
     table.get_by_role("button", name="더 보기", exact=False).click()
     assert table.locator("tbody tr:not(.forecast-row)").count() > 10

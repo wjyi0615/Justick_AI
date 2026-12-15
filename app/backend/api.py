@@ -6,8 +6,10 @@ from contextlib import closing
 from pathlib import Path
 from typing import Literal
 
+import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
 
+from app.backend.monitoring import report
 from app.backend.store import connect, initialize
 
 Crop = Literal["cabbage", "onion", "potato", "radish", "sweetpotato", "tomato"]
@@ -92,6 +94,25 @@ def create_app(db_path: Path):
                 "explanations": meta.get("explanations", {}),
                 "forecasts": [dict(row) for row in rows],
                 "notice": "Historical replay, not a current market forecast."}
+
+    # Backtest (holdout replay) and live record (forecasts scored once the target day trades),
+    # against persistence. The two are never mixed.
+    @app.get("/api/performance/{crop}/{grade}")
+    def performance(crop: Crop, grade: Grade):
+        with closing(connect(db_path)) as db:
+            active = db.execute("""SELECT r.metadata FROM active a JOIN runs r ON r.id=a.run_id
+                WHERE a.crop=? AND a.grade=?""", (crop, grade)).fetchone()
+            if active is None:
+                raise HTTPException(404, "No published forecast; run the batch first")
+            latest = db.execute("SELECT MAX(date) FROM prices WHERE crop=? AND grade=?", (crop, grade)).fetchone()[0]
+            live = pd.read_sql("""SELECT l.as_of,l.horizon,l.target_date,l.model_key,l.price AS forecast,l.published,
+                    b.price AS base,a.price AS actual FROM forecast_log l
+                JOIN prices b ON b.crop=l.crop AND b.grade=l.grade AND b.date=l.as_of
+                LEFT JOIN prices a ON a.crop=l.crop AND a.grade=l.grade AND a.date=l.target_date
+                WHERE l.crop=? AND l.grade=?""", db, params=(crop, grade))
+            backtest = pd.read_sql("""SELECT horizon,target_date,actual,prediction AS forecast,baseline AS base,model_key
+                FROM backtest WHERE crop=? AND grade=?""", db, params=(crop, grade))
+        return report(json.loads(active["metadata"])["blocks"], live, backtest, latest)
 
     @app.get("/api/runs/{crop}/{grade}")
     def runs(crop: Crop, grade: Grade, limit: int = Query(20, ge=1, le=100)):

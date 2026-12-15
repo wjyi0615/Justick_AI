@@ -7,14 +7,17 @@ from fastapi.testclient import TestClient
 from app.backend.api import create_app
 from app.backend.store import publish
 from app.backend.batch import batch
+from app.backend.monitoring import BACKTEST_COLUMNS
 from rebuild.justick import DATA_DIR
+
+NO_BACKTEST = pd.DataFrame(columns=BACKTEST_COLUMNS)
 
 def bundle(rid="run1", date="2025-06-10"):
     series = pd.DataFrame({"date":pd.to_datetime([date]),"avg_price":[1200],"intake":[30]})
     meta = {"run_id":rid,"crop":"cabbage","grade":"HIGH","as_of":date,"model":"test",
-            "dataset_sha256":"test-hash","evaluation":[]}
+            "dataset_sha256":"test-hash","evaluation":[],"blocks":[[1]]}
     forecast = pd.DataFrame({"year":[2025],"month":[6],"day":[11],"avg_price":[1300],"horizon_days":[1]})
-    return series, meta, forecast
+    return series, meta, forecast, NO_BACKTEST
 
 def test_publication_and_api(tmp_path):
     path = tmp_path / "demo.db"
@@ -74,7 +77,7 @@ def test_static_export_mirrors_api_responses(tmp_path):
     db = tmp_path / "demo.db"
     publish(db, [bundle()])
     out = tmp_path / "site"
-    assert export(db, out) == len(frontend_urls()) - 11  # only cabbage HIGH has a forecast
+    assert export(db, out) == len(frontend_urls()) - 22  # only cabbage HIGH has a forecast and a record
     assert static_path("/api/series/cabbage/HIGH?period=daily&limit=2") == "api/series/cabbage/HIGH/period-daily_limit-2.json"
     with TestClient(create_app(db)) as client:
         for url in ("/api/series/cabbage/HIGH?period=daily&limit=2", "/api/forecast/cabbage/HIGH"):
@@ -96,11 +99,11 @@ def test_batch_skips_a_series_too_sparse_to_evaluate(tmp_path):
 
 def test_daily_series_reports_usual_intake_from_earlier_days(tmp_path):
     path = tmp_path / "demo.db"
-    series, meta, forecast = bundle(date="2025-06-30")
+    series, meta, forecast, _ = bundle(date="2025-06-30")
     days = pd.date_range("2025-06-01", "2025-06-30")
     intakes = [100.0] * 29 + [10.0]
     series = pd.DataFrame({"date": days, "avg_price": [1200] * 30, "intake": intakes})
-    publish(path, [(series, meta, forecast)])
+    publish(path, [(series, meta, forecast, NO_BACKTEST)])
     with TestClient(create_app(path)) as client:
         rows = client.get("/api/series/cabbage/HIGH?period=daily&limit=3").json()
         # The median of up to 20 earlier days; the day itself is excluded.
@@ -115,10 +118,10 @@ def test_daily_series_reports_usual_intake_from_earlier_days(tmp_path):
 def test_history_returns_every_day_in_columns(tmp_path):
     from app.backend.export_static import export, static_path
     path = tmp_path / "demo.db"
-    series, meta, forecast = bundle(date="2025-06-30")
+    series, meta, forecast, _ = bundle(date="2025-06-30")
     days = pd.date_range("2025-06-01", "2025-06-30")
     series = pd.DataFrame({"date": days, "avg_price": range(1000, 1030), "intake": [100.0] * 29 + [10.0]})
-    publish(path, [(series, meta, forecast)])
+    publish(path, [(series, meta, forecast, NO_BACKTEST)])
     with TestClient(create_app(path)) as client:
         history = client.get("/api/history/cabbage/HIGH").json()
         assert history["date"][0] == "2025-06-01" and history["date"][-1] == "2025-06-30"

@@ -18,7 +18,8 @@ def frontend_urls() -> list[str]:
         for grade in GRADES:
             base = f"{crop}/{grade}"
             urls += [f"/api/series/{base}?{q}" for q in SERIES_QUERIES]
-            urls += [f"/api/forecast/{base}", f"/api/runs/{base}", f"/api/history/{base}"]
+            urls += [f"/api/forecast/{base}", f"/api/runs/{base}", f"/api/history/{base}",
+                     f"/api/performance/{base}"]
     return urls
 
 

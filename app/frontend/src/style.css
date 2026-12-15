@@ -61,6 +61,22 @@ input:focus-visible { outline: 2px solid #2db400; outline-offset: 3px; }
 .reason-bar { width: 30%; } .reason-bar span { display: block; height: 8px; border-radius: 4px; margin-left: auto; }
 .reason-bar span.up { background: rgba(220,38,38,.6); } .reason-bar span.down { background: rgba(37,99,235,.6); }
 .reason-base th, .reason-base td { color: #666; } .reason-total th, .reason-total td { font-weight: 700; border-bottom: 0; }
+.perf-panel { max-width: 860px; margin: 36px auto 0; padding: 0 10px; }
+.perf-panel h2 { font-size: 16px; font-weight: 700; margin: 0 0 10px; }
+.perf-panel > p { font-size: 14px; margin: 0 0 10px; }
+.perf-panel table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.perf-panel th, .perf-panel td { padding: 7px 8px; border-bottom: 1px solid #eee; text-align: right; white-space: nowrap; }
+.perf-panel thead th { color: #666; font-size: 12px; font-weight: 600; text-align: center; }
+.perf-panel tbody th, .perf-panel tbody td:nth-child(2) { text-align: left; font-weight: 500; }
+.perf-panel caption { caption-side: top; text-align: left; font-size: 14px; font-weight: 600; color: #333; padding: 14px 0 6px; }
+.perf-better { color: #15803d; } .perf-worse { color: #b91c1c; }
+.perf-pending { color: #888; text-align: center !important; }
+.perf-small { margin-left: 6px; font-size: 11px; color: #b45309; }
+.perf-chart { margin-top: 18px; }
+.perf-canvas { width: 100%; height: 260px; }
+.perf-legend { font-size: 13px; color: #444; margin: 0 0 6px; }
+.perf-legend .key { display: inline-block; width: 18px; height: 0; border-top: 2px solid #2563eb; vertical-align: middle; margin: 0 4px 0 10px; }
+.perf-legend .key.forecast { border-top: 2px dashed #f97316; }
 .price-table { max-width: 720px; margin: 28px auto 0; padding: 0 10px; }
 .price-table h2 { font-size: 16px; font-weight: 700; margin: 0 0 10px; }
 .price-table table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }

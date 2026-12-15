@@ -21,7 +21,7 @@ flowchart TD
   H --> K[FastAPI + Nginx: local Docker demo]
 ```
 
-`.github/workflows/daily-site.yml` runs the top path at 06:31 and 12:31 KST. Data branches are checked out and saved by `.github/scripts/data-branch.sh`.
+`.github/workflows/daily-site.yml` runs the top path at 06:31 and 12:31 KST. Data branches (`market-data`, `mlflow-data`, `forecast-log`) are checked out and saved by `.github/scripts/data-branch.sh`.
 
 ### Boundaries
 
@@ -29,6 +29,7 @@ flowchart TD
 - `rebuild/justick.py`: feature/target construction for horizons 1–7, 14 and 28 (no Sunday targets), fixed-model holdout, final refit, run metadata, optional MLflow logging. `MODELS` maps model keys to builders. `explain()` splits each forecast into input groups (tree SHAP for HGB/XGBoost, exact linear terms for DLinear).
 - `app/backend/batch.py`: trains every candidate per series, skips series with `InsufficientData`, publishes all selections in one transaction, then updates the registry for changed champions.
 - `app/backend/promotion.py`: relative-MAE score per block (1–7, 14, 28), selection with a 2% champion margin, persistence forecast, combining the chosen blocks into one forecast, registry helpers.
+- `app/backend/monitoring.py`: forecast log rows (every candidate and persistence per as-of day, the published one marked), same-day replacement, the published model's holdout rows, and scores against persistence. `/api/performance` reports backtest and live separately.
 - `app/backend/store.py`: prices, runs, forecasts and active pointer; rejects replacing a newer snapshot.
 - `app/backend/api.py`: history aggregates with the usual intake, daily history for the chart (`/api/history`), active forecast with selection and explanations, run history; no model execution per request.
 - `app/backend/export_static.py`: writes each response the frontend requests, through the FastAPI app, for the static site.

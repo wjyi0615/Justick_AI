@@ -11,6 +11,7 @@ from rebuild.justick import (CROPS, DATA_DIR, GRADES, MODEL_KEYS, InsufficientDa
                              sha256, source_csv)
 from app.backend.promotion import (block_ratio, choose, combine, current_champion, record_champion,
                                    registered_name)
+from app.backend.monitoring import backtest_rows, log_rows, merge_log, read_log
 from app.backend.store import publish
 
 @contextlib.contextmanager
@@ -47,10 +48,11 @@ def select(series, metas, champions):
 
 
 def batch(source_dir, state_dir, crops=CROPS, grades=GRADES, as_of=None, mlflow_uri=None, mlflow_tags=None,
-          model_keys=MODEL_KEYS[:1]):
+          model_keys=MODEL_KEYS[:1], forecast_log=None):
+    """`forecast_log`: CSV that keeps every day's forecasts for monitoring; appended on success."""
     tags = mlflow_tags or {}
     with batch_run(mlflow_uri, tags) as (client, record):
-        bundles, skipped, changes = [], [], []
+        bundles, skipped, changes, logged = [], [], [], []
         for crop in crops:
             source = source_csv(crop, source_dir)
             for grade in grades:
@@ -70,13 +72,18 @@ def batch(source_dir, state_dir, crops=CROPS, grades=GRADES, as_of=None, mlflow_
                          for b in next(iter(metas.values()))["blocks"]}
                 champions = {label: current_champion(client, name) if client else None for label, name in names.items()}
                 meta, forecast = select(series, metas, champions)
-                bundles.append((series, meta, forecast))
+                bundles.append((series, meta, forecast, backtest_rows(metas, meta)))
+                logged.append(log_rows(series, metas, meta))
                 for label, name in names.items():
                     if meta["selection"]["blocks"][label]["decision"] != champions[label]:
                         changes.append((name, meta, meta["selection"]["blocks"][label]))
         if not bundles:
             raise InsufficientData("No series had enough data: " + "; ".join(skipped))
-        publish(state_dir / "justick.db", bundles)
+        log = merge_log(read_log(forecast_log), pd.concat(logged, ignore_index=True))
+        publish(state_dir / "justick.db", bundles, log)
+        if forecast_log:
+            forecast_log.parent.mkdir(parents=True, exist_ok=True)
+            log.to_csv(forecast_log, index=False)
         record(len(bundles), skipped)
         for name, meta, selection in changes if client else ():
             record_champion(client, name, selection["decision"], selection["mlflow_run_id"], {
@@ -102,10 +109,13 @@ def main():
                         help="MLflow tracking URI; needs rebuild/requirements-mlflow.txt")
     parser.add_argument("--mlflow-tag", action="append", default=[], metavar="KEY=VALUE",
                         help="Lineage tag for the batch and every series run")
+    parser.add_argument("--forecast-log", type=Path,
+                        help="CSV of every day's forecasts, appended after a successful publish")
     args = parser.parse_args()
     tags = dict(tag.split("=", 1) for tag in args.mlflow_tag)
     batch(args.source_dir, args.state_dir, args.crop or CROPS, args.grade or GRADES, args.as_of,
-          args.mlflow_uri, tags, tuple(args.model or MODEL_KEYS[:1]))
+          args.mlflow_uri, tags, tuple(args.model or MODEL_KEYS[:1]),
+          args.forecast_log)
 
 if __name__ == "__main__":
     main()
