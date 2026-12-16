@@ -35,6 +35,12 @@ ITEMS = {
     "radish": Item("11", "01", 20),
     "sweetpotato": Item("05", "02", 10),
     "tomato": Item("08", "03", 5),
+    # Chosen from the Garak item survey (item-survey.yml, 2025-12-30..2026-12-15): traded on
+    # every sampled day, one package size for 95%+ of volume. Fetched before they are trained.
+    "greenonion": Item("12", "02", 10),   # 대파
+    "headcabbage": Item("10", "04", 8),   # 양배추
+    "pepper": Item("12", "05", 10),       # 풋고추
+    "lettuce": Item("10", "05", 4),       # 상추
 }
 
 Fetch = Callable[[dict], dict]

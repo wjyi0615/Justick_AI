@@ -125,3 +125,18 @@ def test_correction_trades_do_not_produce_nonpositive_prices():
     rows = daily_prices([correction, *FIXTURE["items"]["item"]], "radish", DAY)
     assert {r["rate"]: r["avg_price"] for r in rows}["HIGH"] == round(29_574_200 / 80_280 * 20)
     assert daily_prices([correction], "radish", DAY) == []
+
+
+def test_surveyed_items_are_fetched_with_their_codes_and_package_size(tmp_path):
+    seen = []
+
+    def fetch(params):
+        seen.append((params["cond[gds_lclsf_cd::EQ]"], params["cond[gds_mclsf_cd::EQ]"]))
+        row = {**FIXTURE["items"]["item"][0], "gds_lclsf_cd": "12", "gds_mclsf_cd": "02", "grd_nm": "특",
+               "unit_tot_qty": "1000.000", "totprc": "2500000.000"}
+        return {"items": {"item": [row]}, "totalCount": 1}
+
+    ingest(fetch, tmp_path, DAY, DAY, crops=("greenonion",))
+    assert seen == [("12", "02")]
+    # 2,500 won per kg, shown per 10 kg box.
+    assert load_series(tmp_path / "greenonion_separated.csv", "SPECIAL")["avg_price"].tolist() == [25000]
