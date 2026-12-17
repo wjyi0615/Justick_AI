@@ -8,7 +8,12 @@ import pandas as pd
 
 from dataclasses import asdict
 
-from rebuild.justick import CROPS, GRADES, MODEL_KEYS, Windows, run, sha256, source_csv
+from rebuild.crops import BOTH, TRAINED
+from rebuild.data import source_csv
+from rebuild.evaluate import Windows
+from rebuild.models import MODEL_KEYS
+from rebuild.record import sha256
+from rebuild.justick import run
 
 
 def compare(crop: str, grade: str, source: Path, out: Path,
@@ -53,8 +58,8 @@ def compare(crop: str, grade: str, source: Path, out: Path,
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--crop", choices=CROPS, default="cabbage")
-    p.add_argument("--grade", choices=GRADES, default="HIGH")
+    p.add_argument("--crop", choices=TRAINED, default="cabbage")
+    p.add_argument("--grade", choices=BOTH, default="HIGH")
     p.add_argument("--source", type=Path)
     p.add_argument("--out", type=Path, required=True, help="New output directory")
     p.add_argument("--models", choices=MODEL_KEYS, nargs="+", default=list(MODEL_KEYS))

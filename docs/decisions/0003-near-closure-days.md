@@ -12,7 +12,7 @@ same, so the data is real. Since 2018 there are 20 such days, mostly Saturdays, 
 ## Decision
 
 A market day whose total intake over all crops is under 10% of the median of the previous
-20 market days is a near closure (`rebuild.justick.near_closures`). The rule only looks at
+20 market days is a near closure (`rebuild.data.near_closures`). The rule only looks at
 earlier days, so it gives the same answer in a historical replay and on the day itself.
 Near-closure days are left out of training, evaluation and forecasts (as inputs, origins and
 targets) and out of the persistence baseline. The published price history keeps them; the

@@ -5,7 +5,7 @@ from pathlib import Path
 import pandas as pd
 
 from app.ingest.kat_sale import GARAK, daily_prices, fetch_day, ingest
-from rebuild.justick import load_series
+from rebuild.data import load_series
 
 # Real katSale response for Garak radish on 2025-06-10, trimmed to the fields ingestion reads.
 FIXTURE = json.loads((Path(__file__).parent / "fixtures" / "katsale_radish_2025-06-10.json")

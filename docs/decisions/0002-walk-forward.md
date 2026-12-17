@@ -11,7 +11,7 @@ depend on whether that season happened to be easy.
 
 ## Decision
 
-1. Evaluation is walk-forward on forecast origins (`rebuild.justick.Windows`): four 30-day
+1. Evaluation is walk-forward on forecast origins (`rebuild.evaluate.Windows`): four 30-day
    selection windows, then the latest 60 days. Each window's model trains only on targets
    known at the window's start; the final forecast model is still refitted on everything.
 2. Candidates are ranked on the pooled selection windows (`evaluation` in run metadata).

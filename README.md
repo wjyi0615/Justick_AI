@@ -23,13 +23,13 @@ flowchart LR
 | --- | --- |
 | 작물 목록 | [`rebuild/crops.py`](rebuild/crops.py): 품목마다 키·한글 이름·katSale 코드·포장 단위·등급·학습 여부를 한 줄로. 수집·학습·API·사이트가 모두 이 표를 읽고, 사이트는 `/api/catalog`로 게시된 품목·등급만 그림. 품목 추가는 이 표 한 줄과 아이콘 `{이름}컬.png` 하나 |
 | 수집 | [`app/ingest/kat_sale.py`](app/ingest/kat_sale.py): 가락시장(110001) 품목·일자별 정산 거래를 등급별 물량가중 평균가와 거래량(톤)으로 집계. 이미 받은 날짜는 건너뛰어 호출 한도에 걸려도 다음 실행이 이어 받음 |
-| 학습·평가 | [`rebuild/justick.py`](rebuild/justick.py): walk-forward 평가(30일 선정 구간 4개 + 최근 60일 확인 구간, 구간마다 그 전 데이터로만 학습), 정확한 달력 날짜 기준 1~7일·14일·28일 예측(1~7일은 후보마다 모델 하나), persistence 대비 MAE·RMSE·R². 모델은 `MODELS` 표 한 곳에 등록 |
+| 학습·평가 | [`rebuild/`](rebuild): 데이터·특성 [`data.py`](rebuild/data.py), 모델 [`models.py`](rebuild/models.py), 평가 [`evaluate.py`](rebuild/evaluate.py), 기록 [`record.py`](rebuild/record.py), 실행 [`justick.py`](rebuild/justick.py). walk-forward 평가(30일 선정 구간 4개 + 최근 60일 확인 구간, 구간마다 그 전 데이터로만 학습), 정확한 달력 날짜 기준 1~7일·14일·28일 예측(1~7일은 후보마다 모델 하나), persistence 대비 MAE·RMSE·R². 모델은 `MODELS` 표 한 곳에 등록 |
 | 승격 | [`app/backend/promotion.py`](app/backend/promotion.py): 점수 = 기간별 `모델 MAE ÷ 직전 가격 MAE` 평균. 선정 구간과 최근 60일 모두 1 미만이어야 게시하고, 모든 후보가 탈락하면 직전 가격을 그렇게 표시해 게시 |
 | 메타데이터 | 배치를 상위 run, 시리즈를 하위 run으로 MLflow에 기록. 데이터·코드 커밋, 실행 주소, 지표, 데이터 품질, 라이브러리 버전. champion이 바뀔 때마다 레지스트리 버전 생성. 예측값은 예측 기록에 두고 각 행이 MLflow run을 가리킴 |
 | 실적 모니터링 | [`app/backend/monitoring.py`](app/backend/monitoring.py): 매일 모든 후보와 직전 가격의 예측을 `forecast-log` 브랜치에 쌓고, 대상일 가격이 들어오면 채점. 게시 모델의 최근 60일 과거 재현과 따로 보여 줌 |
 | 배포 | [`.github/workflows/daily-site.yml`](.github/workflows/daily-site.yml): 수집 → 학습 → 정적 빌드 → Pages. 수집이 실패하면 저장된 데이터로 계속하고, 학습이나 빌드가 실패하면 배포하지 않아 이전 사이트 유지 |
 | 알림 | [`app/backend/alerts.py`](app/backend/alerts.py): GitHub Issue(`alert` 라벨)로 실행 실패, 시장 데이터 지연(최신 거래일이 휴장일을 빼고 2거래일 이상 밀림), 실행 누락(성공 실행이 36시간 넘게 없음, [`watchdog.yml`](.github/workflows/watchdog.yml)이 6시간마다 확인). 알림마다 이슈 하나를 열어 두고 갱신하며, 해결되면 댓글을 달고 닫음 |
-| 거의 쉰 날 | [`rebuild/justick.py`](rebuild/justick.py) `near_closures`: 전 품목 반입량이 직전 20거래일 중앙값의 10% 미만인 날. 학습·평가·예측과 직전 가격 기준에서 빼고, 사이트 가격 기록에는 "거래 적음"으로 남김 |
+| 거의 쉰 날 | [`rebuild/data.py`](rebuild/data.py) `near_closures`: 전 품목 반입량이 직전 20거래일 중앙값의 10% 미만인 날. 학습·평가·예측과 직전 가격 기준에서 빼고, 사이트 가격 기록에는 "거래 적음"으로 남김 |
 | 시장 달력 | [`app/backend/market_calendar.py`](app/backend/market_calendar.py): 가락시장 휴장일(일요일, 1월 1·2일, 설·추석 당일과 다음날·대체 휴일, 8월 첫 토요일). 공휴일과 다름: 그 밖의 공휴일과 설·추석 전날은 거래. 2018~2026 저장 데이터의 휴장 71일 중 61일을 맞히고, 거래일을 휴장으로 잘못 본 날은 없음 |
 
 ## 수치 (2026-12-15 [실행 49453135636](https://github.com/wjyi0615/Justick_AI/actions/runs/49453135636) 기준)
