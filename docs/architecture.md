@@ -42,3 +42,26 @@ flowchart TD
 ### Provenance
 
 Dataset SHA-256 identifies the input CSV and the as-of date the included subset. In daily runs, the `market_data_commit` tag points to the exact `market-data` commit used, and `code_commit` to the workflow's commit. Run IDs link published forecasts, MLflow runs and registry versions. Registry versions record a model configuration (`justick://{model_key}`), not a model file; models are retrained daily from recorded data and code. Evaluation and final refitted models are distinct.
+
+## 폴더 구조
+
+```text
+Justick_AI/
+├── rebuild/          # 학습 라이브러리: crops(작물 표) · data · models · evaluate · record · justick(실행)
+├── app/
+│   ├── ingest/       # 공공 API 수집, 품목 조사
+│   ├── backend/      # 배치, 승격 게이트, 실적 모니터링, API, 정적 내보내기
+│   ├── ops/          # 알림, 데이터 품질, 가락시장 휴장일
+│   ├── frontend/     # React 사이트
+│   ├── deploy/       # Docker, Nginx (로컬 데모)
+│   └── tests/
+├── docs/             # 아키텍처, 운영 상세, 설계 결정, 2025 원본 기록
+├── data/             # 2025년 팀 연구 데이터·노트북 (원본 보존)
+└── .github/          # 매일 실행, 감시, CI 워크플로
+```
+
+데이터 브랜치(워크플로가 커밋): `market-data`(가격 CSV), `mlflow-data`(MLflow DB), `forecast-log`(매일의 예측).
+
+문서: [운영 상세](operations.md) (수집, MLflow, 승격 기준, 실적 모니터링, 한계) · [설계 결정](decisions) · [개발 상태](development-status.md) · [로드맵](roadmap.md) · [2025년 캡스톤 원본](capstone-2025.md)
+
+2026년 재구성은 원래 팀 코드를 복제하지 않고 공개된 인터페이스와 흐름을 참고해 새로 작성했습니다. 화면은 팀 [Justick_front](https://github.com/Cha-nu/Justick_front)의 레이아웃·이미지·폰트를 허락을 받아 복원했습니다([복원 기록](frontend-restoration.md)).

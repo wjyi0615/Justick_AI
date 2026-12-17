@@ -2,6 +2,26 @@
 
 README에서 옮긴 운영 세부 사항입니다. 구조 전체는 [아키텍처](architecture.md)에 있습니다.
 
+## 직접 실행
+
+로컬 데모 (2025 스냅샷, 외부 호출 없음):
+
+```bash
+docker compose up --build   # http://localhost:8080
+```
+
+공공 API 데이터로 직접 실행:
+
+```bash
+pip install -r app/requirements.txt -r rebuild/requirements-mlflow.txt -r rebuild/requirements-xgboost.txt
+export DATA_GO_KR_KEY=...   # data.go.kr 인증키. Git에 커밋하지 않습니다.
+python -m app.ingest.kat_sale --out-dir app-state/market
+python -m app.backend.batch --source-dir app-state/market \
+  --model hist-gradient-boosting --model xgboost --mlflow-uri sqlite:///mlflow.db
+```
+
+테스트: `OMP_NUM_THREADS=2 python -m pytest rebuild/tests app/tests -q`
+
 ## 데이터 수집
 
 출처는 공공데이터포털 「한국농수산식품유통공사_전국 공영도매시장 정산정보」(`katSale/trades`)입니다. 가격은 kg 단위 거래의 총가격을 총물량으로 나눈 값에 화면 단위(배추·고구마 10kg, 양파 1kg, 감자·무 20kg, 토마토 5kg)를 곱합니다. 대파(10kg)·양배추(8kg)·풋고추(10kg)·상추(4kg)는 [품목 조사](../.github/workflows/item-survey.yml)로 골라 2026-12-17부터 학습·게시합니다. 등급 특은 `SPECIAL`, 상은 `HIGH`입니다. 금액이나 물량이 0 이하인 정정 거래는 제외합니다. 이 값은 2025년 농넷 기반 `data/Data_250610` 스냅샷과 집계 기준이 달라 두 출처를 한 시계열에 섞지 않습니다. 개발계정 일일 호출 한도는 10,000건입니다.
@@ -64,3 +84,13 @@ React + Vite UI는 원래 팀 [Justick_front](https://github.com/Cha-nu/Justick_
 - 학습은 매일 처음부터 다시 하며, 2025년의 EWC 지속학습은 재현하지 않았습니다([이유](decisions/0001-model-candidates.md)).
 - 백엔드는 FastAPI/SQLite로, 원래 Spring/MySQL과 다릅니다.
 
+## 운영하며 해결한 문제
+
+| 문제 | 해결 |
+| --- | --- |
+| 원본 크롤러가 Selenium으로 대시보드를 클릭해 엑셀을 받음 | 공식 정산정보 API로 교체 ([#9](https://github.com/wjyi0615/Justick_AI/pull/9)) |
+| 정산 정정 거래 때문에 평균가가 음수 (감자 상 2021-04-03 등) | 금액·물량 0 이하 거래 제외 ([#13](https://github.com/wjyi0615/Justick_AI/pull/13)) |
+| 매일 새로 학습한 모델을 무조건 게시 | 승격 게이트와 MLflow 레지스트리 ([#18](https://github.com/wjyi0615/Justick_AI/pull/18), [#19](https://github.com/wjyi0615/Justick_AI/pull/19)), 최근 60일 거부권 ([#40](https://github.com/wjyi0615/Justick_AI/pull/40)) |
+| 시장이 거의 쉰 날의 몇 건짜리 가격에서 예측이 출발 | 거의 쉰 날을 학습·예측에서 제외 ([#45](https://github.com/wjyi0615/Justick_AI/pull/45)) |
+| GitHub 예약 실행 누락, 공공 API 연결이 몇 분씩 끊김 | 하루 두 번 실행, 요청당 10분 재시도, 2번 연속 실패할 때만 알림 ([#15](https://github.com/wjyi0615/Justick_AI/pull/15), [#56](https://github.com/wjyi0615/Justick_AI/pull/56), [#60](https://github.com/wjyi0615/Justick_AI/pull/60)) |
+| 작물 정보가 4곳에 중복, 작물 추가가 어려움 | 작물 표 하나로 정리 후 4개 품목 추가, 정리 전후 결과 동일 확인 ([#51](https://github.com/wjyi0615/Justick_AI/pull/51), [#52](https://github.com/wjyi0615/Justick_AI/pull/52)) |
