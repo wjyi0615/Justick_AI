@@ -56,7 +56,7 @@ c.select_font_face(F,cairo.FONT_SLANT_NORMAL,cairo.FONT_WEIGHT_BOLD); c.set_font
 c.set_source_rgb(*rgb("#d97706")); c.move_to(1100,Y+BH+44); c.show_text("아니오 → \"예측 보류\"로 게시")
 DY=530; DH=130
 md=box(330,DY,330,DH,["market-data","가격 CSV (2018년~)"],*GRAY)
-ml=box(790,DY,420,DH,["mlflow-data","실험 기록 · 모델 레지스트리"],*GRAY)
+ml=box(790,DY,420,DH,["MLflow · AWS S3","실험 기록 · 모델 레지스트리"],*GRAY)
 fl=box(1330,DY,430,DH,["forecast-log","매일의 예측 → 실전 채점"],*GRAY)
 iss=box(1830,DY,290,DH,["GitHub Issues","실패 · 지연 · 누락 알림"],*RED)
 wd=box(1855,DY+DH+30,240,58,["watchdog · 6시간마다"],"#ffffff","#d4380d",size=20)

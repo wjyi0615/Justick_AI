@@ -1,0 +1,109 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Justick MLflow tracking store. One private S3 bucket holds mlflow/mlflow.db;
+  only the main-branch workflows of wjyi0615/Justick_AI can read or replace it,
+  through GitHub OIDC (no long-lived keys).
+
+Parameters:
+  GitHubRepo:
+    Type: String
+    Default: wjyi0615/Justick_AI
+  CreateOidcProvider:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'true'
+    Description: Set to false if the account already has token.actions.githubusercontent.com.
+  NoncurrentDays:
+    Type: Number
+    Default: 30
+    Description: Days to keep replaced versions of mlflow.db before S3 deletes them.
+
+Conditions:
+  CreateOidc: !Equals [!Ref CreateOidcProvider, 'true']
+
+Resources:
+  GitHubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: CreateOidc
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+
+  MlflowBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub justick-mlflow-${AWS::AccountId}-${AWS::Region}
+      OwnershipControls:
+        Rules: [{ObjectOwnership: BucketOwnerEnforced}]
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+            BucketKeyEnabled: true
+      VersioningConfiguration: {Status: Enabled}
+      LifecycleConfiguration:
+        Rules:
+          - Id: expire-replaced-versions
+            Status: Enabled
+            NoncurrentVersionExpiration: {NoncurrentDays: !Ref NoncurrentDays}
+            AbortIncompleteMultipartUpload: {DaysAfterInitiation: 1}
+
+  MlflowBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref MlflowBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource: [!GetAtt MlflowBucket.Arn, !Sub '${MlflowBucket.Arn}/*']
+            Condition: {Bool: {aws:SecureTransport: 'false'}}
+
+  MlflowWriterRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: justick-mlflow-writer
+      Description: Assumed by Justick_AI main-branch workflows to read and replace mlflow.db.
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !If
+                - CreateOidc
+                - !Ref GitHubOidcProvider
+                - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub repo:${GitHubRepo}:ref:refs/heads/main
+      Policies:
+        - PolicyName: mlflow-db
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: ReadWriteTrackingDb
+                Effect: Allow
+                Action: [s3:GetObject, s3:PutObject]
+                Resource: !Sub '${MlflowBucket.Arn}/mlflow/*'
+              - Sid: TellMissingFromDenied
+                Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt MlflowBucket.Arn
+
+Outputs:
+  BucketName:
+    Value: !Ref MlflowBucket
+  RoleArn:
+    Value: !GetAtt MlflowWriterRole.Arn
