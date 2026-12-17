@@ -84,7 +84,8 @@ Same merge rule as above (squash, pinned to the PR head, all checks passed).
 | [#58](https://github.com/wjyi0615/Justick_AI/pull/58) | `0bbe9d7` | Link previews: description and Open Graph tags, `og.png` (1200×630) |
 | [#59](https://github.com/wjyi0615/Justick_AI/pull/59) | `d276758` | 특 is the default grade on the main page, in search and in links |
 | [#60](https://github.com/wjyi0615/Justick_AI/pull/60) | `6bdb539` | A katSale request retries for about 10 minutes (was 2.5) |
-| [#61](https://github.com/wjyi0615/Justick_AI/pull/61) | | One styling system: plain CSS per component; Bootstrap, react-bootstrap and styled-components removed (CSS 241 KB → 15 KB) |
+| [#61](https://github.com/wjyi0615/Justick_AI/pull/61) | `4088c18` | One styling system: plain CSS per component; Bootstrap, react-bootstrap and styled-components removed (CSS 241 KB → 15 KB) |
+| [#63](https://github.com/wjyi0615/Justick_AI/pull/63) | | README rewritten for 10 crops; operations detail moved to `docs/operations.md`, the 2025 original to `docs/capstone-2025.md` |
 
 Latest verified deploy: [run 49577928018](https://github.com/wjyi0615/Justick_AI/actions/runs/49577928018) at `5af49da` (scheduled; data through 2026-12-15, 54 crop-days fetched including the refetched week), site https://wjyi0615.github.io/Justick_AI/
 
