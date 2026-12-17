@@ -8,7 +8,8 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
-from rebuild.crops import trained_series
+CROPS = ("sweetpotato", "onion", "cabbage", "potato", "radish", "tomato")
+GRADES = ("HIGH", "SPECIAL")
 BASE = os.getenv("JUSTICK_BASE_URL", "http://127.0.0.1:8080").rstrip("/")
 OUT = Path(os.getenv("JUSTICK_EVIDENCE", "evidence"))
 
@@ -21,7 +22,7 @@ def verify_api(request):
 
     assert get("/api/health")["published_series"] == 12
     catalog = [{"crop": crop["key"], **grade} for crop in get("/api/catalog") for grade in crop["grades"]]
-    assert {(r["crop"], r["grade"]) for r in catalog} == set(trained_series())
+    assert {(r["crop"], r["grade"]) for r in catalog} == {(c, g) for c in CROPS for g in GRADES}
     rows, records = [], []
     for entry in catalog:
         crop, grade = entry["crop"], entry["grade"]
