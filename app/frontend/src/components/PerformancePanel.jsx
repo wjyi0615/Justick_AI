@@ -60,7 +60,7 @@ function LiveStatus({ live }) {
 }
 
 export default function PerformancePanel({ item, grade }) {
-  const request = useRequest(`/api/performance/${item.apiKey}/${grade.toUpperCase()}`);
+  const request = useRequest(`/api/performance/${item.key}/${grade.toUpperCase()}`);
   const report = request.data;
   if (!report) return <RequestState request={request} />;
   const shadow = report.blocks.filter(block => Object.keys(block.shadow).length > 0);

@@ -1,15 +1,16 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { searchProduce } from '../data/produce';
+import { searchProduce, useCatalog } from '../data/produce';
 import { IntroSearchBar } from './MainPage.styles';
 
 export default function SearchForm({ compact = false }) {
   const [query, setQuery] = useState('');
   const [error, setError] = useState('');
   const navigate = useNavigate();
+  const catalog = useCatalog();
   function search(event) {
     event.preventDefault();
-    const path = searchProduce(query);
+    const path = searchProduce(catalog.items || [], query);
     if (!path) { setError('품목을 확인해 주세요. 예: 배추, 양파 특'); return; }
     setError('');
     setQuery('');

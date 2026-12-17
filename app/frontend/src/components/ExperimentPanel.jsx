@@ -28,7 +28,7 @@ function Selection({ selection }) {
 }
 
 export default function ExperimentPanel({ item, grade, forecast }) {
-  const history = useRequest(`/api/runs/${item.apiKey}/${grade.toUpperCase()}`);
+  const history = useRequest(`/api/runs/${item.key}/${grade.toUpperCase()}`);
   return <details className="experiment-panel">
     <summary>ML 실험 및 모델 성능</summary>
     <RequestState request={forecast} />
