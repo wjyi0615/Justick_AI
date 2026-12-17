@@ -36,11 +36,12 @@ REGISTRY: tuple[Crop, ...] = (
     Crop("radish", "무", "11", "01", 20),
     Crop("tomato", "토마토", "08", "03", 5),
     # Chosen from the Garak item survey (item-survey.yml, 2025-12-30..2026-12-15): traded on
-    # every sampled day, one package size for 95%+ of volume. Fetched before they are trained.
-    Crop("greenonion", "대파", "12", "02", 10, SPECIAL, trained=False),
-    Crop("headcabbage", "양배추", "10", "04", 8, SPECIAL, trained=False),
-    Crop("pepper", "풋고추", "12", "05", 10, BOTH, trained=False),
-    Crop("lettuce", "상추", "10", "05", 4, SPECIAL, trained=False),
+    # every sampled day, one package size for 95%+ of volume. 상 is 27% of pepper volume and
+    # under 1% of the others'.
+    Crop("greenonion", "대파", "12", "02", 10, SPECIAL),
+    Crop("headcabbage", "양배추", "10", "04", 8, SPECIAL),
+    Crop("pepper", "풋고추", "12", "05", 10),
+    Crop("lettuce", "상추", "10", "05", 4, SPECIAL),
 )
 
 BY_KEY = {crop.key: crop for crop in REGISTRY}

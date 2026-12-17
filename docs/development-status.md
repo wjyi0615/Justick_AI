@@ -69,6 +69,14 @@ Same merge rule as above (squash, pinned to the PR head, all checks passed).
 | [#41](https://github.com/wjyi0615/Justick_AI/pull/41) | `43fc655` | Data quality per series; forecast log rows point to MLflow runs |
 | [#42](https://github.com/wjyi0615/Justick_AI/pull/42) | `c8620f0` | GitHub issue alerts on the Garak market calendar; ingest failure no longer blocks deploy; `watchdog.yml` |
 | [#43](https://github.com/wjyi0615/Justick_AI/pull/43) | `5af49da` | The latest week is fetched again (settlement corrections) |
+| [#44](https://github.com/wjyi0615/Justick_AI/pull/44) | `b10c36a` | 2026-12-12 recorded as a near-closure day, not a partial fetch |
+| [#45](https://github.com/wjyi0615/Justick_AI/pull/45) | `0d15cc8` | Near-closure days left out of training and forecasts ([decision 0003](decisions/0003-near-closure-days.md)) |
+| [#46](https://github.com/wjyi0615/Justick_AI/pull/46) | `2ec5858` | `item-survey.yml`: every Garak item surveyed to choose crops to add |
+| [#47](https://github.com/wjyi0615/Justick_AI/pull/47) | `4eb7015` | 대파·양배추·풋고추·상추 fetched into `market-data` (not trained) |
+| [#49](https://github.com/wjyi0615/Justick_AI/pull/49) | `ea2eba8` | Unified produce icons, four new ones (Codex) |
+| [#50](https://github.com/wjyi0615/Justick_AI/pull/50) | `228ecab` | Icons at 256 px |
+| [#51](https://github.com/wjyi0615/Justick_AI/pull/51) | `6667823` | Crop registry `rebuild/crops.py`; the site builds its lists from `/api/catalog` (outputs and screenshots identical to main) |
+| [#52](https://github.com/wjyi0615/Justick_AI/pull/52) | | 대파·양배추·상추 (특) and 풋고추 (상·특) trained and shown; near closures judged over all ten crops |
 
 Latest verified deploy: [run 49577928018](https://github.com/wjyi0615/Justick_AI/actions/runs/49577928018) at `5af49da` (scheduled; data through 2026-12-15, 54 crop-days fetched including the refetched week), site https://wjyi0615.github.io/Justick_AI/
 
@@ -81,7 +89,7 @@ Latest verified deploy: [run 49577928018](https://github.com/wjyi0615/Justick_AI
 
 ## Data state
 
-`market-data` holds 2018-01-03 to 2026-12-14 without gaps. Onion HIGH is sparse and skipped; radish HIGH has fewer trading days than the other series. katSale values differ from the 2025 NongNet snapshot in `data/Data_250610`, so the two sources are not mixed.
+`market-data` holds 2018-01-03 to 2026-12-16 without gaps for all ten crops (the four new ones backfilled 2026-12-16..17, [run 49946818931](https://github.com/wjyi0615/Justick_AI/actions/runs/49946818931)). Onion HIGH is sparse and skipped; radish HIGH has fewer trading days than the other series. katSale values differ from the 2025 NongNet snapshot in `data/Data_250610`, so the two sources are not mixed.
 
 ## Next steps
 
