@@ -34,7 +34,7 @@ python -m app.backend.batch --source-dir app-state/market \
 
 ## 실행 메타데이터 (MLflow)
 
-`mlflow-data` 브랜치의 `mlflow.db`(SQLite) 하나에 모든 값이 들어 있습니다. 모델 파일과 artifact는 저장하지 않습니다(MLflow가 artifact 위치를 절대 경로로 저장해 실행 서버 밖에서 깨지기 때문).
+S3 버킷(`s3://<MLFLOW_BUCKET>/mlflow/mlflow.db`)의 SQLite 파일 하나에 모든 값이 들어 있습니다. 워크플로가 실행 시작에 내려받고, 학습 뒤 보관 정책을 적용해 다시 올립니다. 모델 파일과 artifact는 저장하지 않습니다(MLflow가 artifact 위치를 절대 경로로 저장해 실행 서버 밖에서 깨지기 때문).
 
 - 태그: `market_data_commit`, `code_commit`, `workflow_run`, `trigger`, `source`, `version.*`
 - 파라미터: 품목·등급, 모델 키와 하이퍼파라미터, 데이터·학습 코드 SHA-256, walk-forward 구간 설정과 기준일
@@ -42,14 +42,17 @@ python -m app.backend.batch --source-dir app-state/market \
 - 배치 run: 게시·건너뛴 시리즈 수와 이유, 시리즈별 데이터 품질(`quality.{품목}.{등급}.*`: 행 수, 최신 거래일 뒤로 밀린 거래일 수 `stale_days`, 최근 30일 빠진 거래일 수, 최근 30일 최대 하루 변동률). 같은 내용을 상태 디렉터리의 `quality.json`에도 씁니다. 거래일은 가락시장 휴장일 달력([`market_calendar.py`](../app/ops/market_calendar.py)) 기준입니다. 학습이 실패한 배치도 기록
 - 레지스트리 `justick-{품목}-{등급}-h{1-7|14|28}`: 묶음마다 `champion` 별칭, 버전 태그에 선택 이유·이전 champion·후보 점수·학습 데이터 커밋. 예측 단위를 바꾸기 전의 `justick-{품목}-{등급}`, `-h1`, `-h7`은 이력으로 남겨 두고 더 이상 갱신하지 않습니다.
 
+- 저장소: [`infra/mlflow-store.yaml`](../infra/mlflow-store.yaml)(CloudFormation, 시드니 리전). 공개 차단, 암호화, HTTPS 전용, 버전 관리(교체된 버전은 30일 뒤 삭제). 접근은 IAM 사용자 하나이고 권한은 이 버킷의 `mlflow/` 읽기·덮어쓰기뿐입니다(삭제 권한 없음). 키는 저장소 Secret `MLFLOW_AWS_ACCESS_KEY_ID`·`MLFLOW_AWS_SECRET_ACCESS_KEY`, 버킷과 리전은 Variable `MLFLOW_BUCKET`·`MLFLOW_REGION`. OIDC 대신 키를 쓰는 이유와 교체 방법은 [결정 0004](decisions/0004-mlflow-store-s3.md).
+- 보관 정책([`mlflow_retention.py`](../app/ops/mlflow_retention.py)): 배치 run 전부, 모델 버전이 가리키는 run, 최근 7일 run은 남기고 나머지 후보 run은 지운 뒤 파일을 압축합니다. 실행마다 약 2.6MB씩 늘던 파일을 일정 크기로 묶어 둡니다.
+
 ```bash
-git fetch origin mlflow-data && git worktree add mlflow-data origin/mlflow-data
-mlflow ui --backend-store-uri sqlite:///mlflow-data/mlflow.db
+aws s3 cp s3://<MLFLOW_BUCKET>/mlflow/mlflow.db mlflow.db   # 버킷 읽기 권한이 있는 계정으로
+mlflow ui --backend-store-uri sqlite:///mlflow.db
 ```
 
 ```python
 import mlflow
-mlflow.set_tracking_uri("sqlite:///mlflow-data/mlflow.db")
+mlflow.set_tracking_uri("sqlite:///mlflow.db")
 runs = mlflow.search_runs(experiment_names=["justick-rebuild"], filter_string="tags.trigger = 'schedule'")
 runs[runs["metrics.h7_model_mae"] < runs["metrics.h7_baseline_mae"]][["tags.crop", "tags.grade", "start_time"]]
 ```

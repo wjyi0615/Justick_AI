@@ -13,7 +13,7 @@ flowchart TD
   C --> D[app/backend/batch.py]
   D --> E[rebuild: features, walk-forward windows, final refit per candidate]
   E --> F[app/backend/promotion.py: score vs persistence, champion margin]
-  E -. nested runs .-> G[(mlflow-data branch: MLflow SQLite)]
+  E -. nested runs .-> G[(S3: MLflow SQLite)]
   F -. champion alias .-> G
   F --> H[app/backend/store.py: atomic SQLite publication]
   H --> I[app/backend/export_static.py: API responses as JSON]
@@ -21,7 +21,7 @@ flowchart TD
   H --> K[FastAPI + Nginx: local Docker demo]
 ```
 
-`.github/workflows/daily-site.yml` runs the top path at 06:31 and 12:31 KST. Data branches (`market-data`, `mlflow-data`, `forecast-log`) are checked out and saved by `.github/scripts/data-branch.sh`.
+`.github/workflows/daily-site.yml` runs the top path at 06:31 and 12:31 KST. Data branches (`market-data`, `forecast-log`) are checked out and saved by `.github/scripts/data-branch.sh`; the MLflow database moves to and from a private S3 bucket through `.github/scripts/mlflow-store.sh` (`infra/mlflow-store.yaml`).
 
 ### Boundaries
 
@@ -60,7 +60,7 @@ Justick_AI/
 └── .github/          # 매일 실행, 감시, CI 워크플로
 ```
 
-데이터 브랜치(워크플로가 커밋): `market-data`(가격 CSV), `mlflow-data`(MLflow DB), `forecast-log`(매일의 예측).
+데이터 브랜치(워크플로가 커밋): `market-data`(가격 CSV), `forecast-log`(매일의 예측). MLflow DB는 S3 버킷에 둡니다([`infra/`](../infra/mlflow-store.yaml)).
 
 문서: [운영 상세](operations.md) (수집, MLflow, 승격 기준, 실적 모니터링, 한계) · [설계 결정](decisions) · [개발 상태](development-status.md) · [로드맵](roadmap.md) · [2025년 캡스톤 원본](capstone-2025.md)
 

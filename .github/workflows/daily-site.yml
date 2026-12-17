@@ -42,8 +42,16 @@ jobs:
           git config --global user.name 'github-actions[bot]'
           git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
           .github/scripts/data-branch.sh checkout market-data market
-          .github/scripts/data-branch.sh checkout mlflow-data mlflow
           .github/scripts/data-branch.sh checkout forecast-log forecastlog
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.MLFLOW_AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.MLFLOW_AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ vars.MLFLOW_REGION }}
+      - name: Download MLflow store
+        env:
+          MLFLOW_BUCKET: ${{ vars.MLFLOW_BUCKET }}
+        run: .github/scripts/mlflow-store.sh pull mlflow
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -90,8 +98,11 @@ jobs:
             --mlflow-tag "source=katSale"
       - name: Save MLflow runs
         if: ${{ always() && steps.train.outcome != 'skipped' }}
+        env:
+          MLFLOW_BUCKET: ${{ vars.MLFLOW_BUCKET }}
         run: |
-          .github/scripts/data-branch.sh save mlflow "mlflow: batch $(date +%F) ($GITHUB_RUN_ID)"
+          python -m app.ops.mlflow_retention --db mlflow/mlflow.db --keep-days 7
+          .github/scripts/mlflow-store.sh push mlflow
       - name: Save forecast log
         if: ${{ steps.train.outcome == 'success' }}
         run: |
