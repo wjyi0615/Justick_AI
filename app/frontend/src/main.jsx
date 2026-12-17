@@ -5,7 +5,6 @@ import { useEffect } from 'react';
 import NavigationBar from './components/NavigationBar';
 import MainPage from './components/MainPage';
 const DetailPage = lazy(() => import('./components/DetailPage'));
-import 'bootstrap/dist/css/bootstrap.min.css';
 import './style.css';
 import { source } from './data/source';
 
@@ -20,6 +19,7 @@ function App() {
       <Route path="*" element={<main className="not-found"><h1>페이지를 찾을 수 없습니다.</h1><Link to="/">홈으로 돌아가기</Link></main>} />
     </Routes></div>
     <footer>{source.footer}<br />
+      예측은 참고용이며 실제 가격과 다를 수 있습니다.<br />
       원본 디자인·이미지: <a href="https://github.com/Cha-nu/Justick_front">Justick_front 팀 프로젝트</a> · 2026 API 통합
     </footer>
   </>;
