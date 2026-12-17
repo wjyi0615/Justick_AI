@@ -82,7 +82,8 @@ Same merge rule as above (squash, pinned to the PR head, all checks passed).
 | [#56](https://github.com/wjyi0615/Justick_AI/pull/56) | `9c89015` | A failed katSale fetch alerts only on the second failure in a row |
 | [#57](https://github.com/wjyi0615/Justick_AI/pull/57) | `4d168e1` | Main page: group filter (잎채소·뿌리채소·열매채소) in place of the icon row; icons on each card and the detail title |
 | [#58](https://github.com/wjyi0615/Justick_AI/pull/58) | `0bbe9d7` | Link previews: description and Open Graph tags, `og.png` (1200×630) |
-| [#59](https://github.com/wjyi0615/Justick_AI/pull/59) | | 특 is the default grade on the main page, in search and in links |
+| [#59](https://github.com/wjyi0615/Justick_AI/pull/59) | `d276758` | 특 is the default grade on the main page, in search and in links |
+| [#60](https://github.com/wjyi0615/Justick_AI/pull/60) | | A katSale request retries for about 10 minutes (was 2.5) |
 
 Latest verified deploy: [run 49577928018](https://github.com/wjyi0615/Justick_AI/actions/runs/49577928018) at `5af49da` (scheduled; data through 2026-12-15, 54 crop-days fetched including the refetched week), site https://wjyi0615.github.io/Justick_AI/
 
