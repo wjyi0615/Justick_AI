@@ -1,9 +1,8 @@
 import json
 
 import httpx
-import pytest
 
-from app.ops.alerts import Alert, evaluate, sync
+from app.ops.alerts import Alert, evaluate, record_ingest, sync
 
 QUALITY = {"checked_on": "2026-12-16", "series": {
     "cabbage.HIGH": {"latest_date": "2026-12-15", "stale_days": 0},
@@ -11,9 +10,8 @@ QUALITY = {"checked_on": "2026-12-16", "series": {
 
 
 def test_a_failed_step_opens_a_pipeline_alert_and_a_thin_series_alone_is_not_stale():
-    alerts = evaluate(outcomes={"ingest": "failure", "train": "success", "deploy": "success"}, quality=QUALITY)
-    assert alerts["pipeline-failed"].active and "ingest" in alerts["pipeline-failed"].body
-    assert "저장된 데이터" in alerts["pipeline-failed"].body
+    alerts = evaluate(outcomes={"ingest": "success", "train": "failure", "deploy": "skipped"}, quality=QUALITY)
+    assert alerts["pipeline-failed"].active and "`train`: failure" in alerts["pipeline-failed"].body
     # The market traded yesterday; one sparse series is not a data delay.
     assert not alerts["data-stale"].active and "onion.HIGH" in alerts["data-stale"].body
 
@@ -32,6 +30,20 @@ def test_only_what_was_checked_is_reported():
     assert not evaluate(hours_since_success=10.0)["schedule-missed"].active
     # Skipped or cancelled steps are not failures.
     assert not evaluate(outcomes={"train": "skipped", "deploy": "cancelled"})["pipeline-failed"].active
+
+
+def test_a_fetch_failure_alerts_only_when_the_next_run_fails_too(tmp_path):
+    status = tmp_path / "ingest-status.json"
+    record_ingest(status, "success", "2026-12-16T01:00:00+00:00")
+    once = record_ingest(status, "failure", "2026-12-16T13:00:00+00:00")
+    alerts = evaluate(outcomes={"ingest": "failure", "train": "success", "deploy": "success"}, ingest=once)
+    # The run trained and deployed on stored data, so one failed fetch is not a failed run.
+    assert not alerts["pipeline-failed"].active and not alerts["ingest-failed"].active
+    twice = record_ingest(status, "failure", "2026-12-17T01:00:00+00:00")
+    alert = evaluate(ingest=twice)["ingest-failed"]
+    assert alert.active and "2번 연속" in alert.body and "2026-12-16T01:00:00+00:00" in alert.body
+    assert record_ingest(status, "success", "2026-12-17T03:00:00+00:00")["consecutive_failures"] == 0
+    assert not evaluate(ingest=json.loads(status.read_text()))["ingest-failed"].active
 
 
 class FakeGitHub:

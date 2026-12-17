@@ -61,6 +61,16 @@ jobs:
           if [ -n "$START" ]; then args+=(--start "$START"); fi
           if [ -n "$END" ]; then args+=(--end "$END"); fi
           python -m app.ingest.kat_sale --out-dir market "${args[@]}"
+      - name: Record fetch outcome
+        if: ${{ always() }}
+        run: python -m app.ops.alerts --record-ingest "${{ steps.ingest.outcome }}" --ingest-status market/ingest-status.json
+      - name: Keep fetch record for alerts
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ingest-status
+          path: market/ingest-status.json
+          retention-days: 7
       - name: Save market data
         if: ${{ always() }}
         run: |
@@ -139,11 +149,16 @@ jobs:
         with:
           name: quality
           path: quality
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: ingest-status
+          path: ingest
       - name: Open, update or close alert issues
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          python -m app.ops.alerts --quality quality/quality.json \
+          python -m app.ops.alerts --quality quality/quality.json --ingest-status ingest/ingest-status.json \
             --outcome "ingest=${{ needs.build.outputs.ingest }}" \
             --outcome "train=${{ needs.build.outputs.train }}" \
             --outcome "build=${{ needs.build.result }}" \
