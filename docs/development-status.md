@@ -85,7 +85,8 @@ Same merge rule as above (squash, pinned to the PR head, all checks passed).
 | [#59](https://github.com/wjyi0615/Justick_AI/pull/59) | `d276758` | 특 is the default grade on the main page, in search and in links |
 | [#60](https://github.com/wjyi0615/Justick_AI/pull/60) | `6bdb539` | A katSale request retries for about 10 minutes (was 2.5) |
 | [#61](https://github.com/wjyi0615/Justick_AI/pull/61) | `4088c18` | One styling system: plain CSS per component; Bootstrap, react-bootstrap and styled-components removed (CSS 241 KB → 15 KB) |
-| [#63](https://github.com/wjyi0615/Justick_AI/pull/63) | | README rewritten for 10 crops; operations detail moved to `docs/operations.md`, the 2025 original to `docs/capstone-2025.md` |
+| [#63](https://github.com/wjyi0615/Justick_AI/pull/63) | `ea2821c` | README rewritten for 10 crops; operations detail moved to `docs/operations.md`, the 2025 original to `docs/capstone-2025.md` |
+| [#66](https://github.com/wjyi0615/Justick_AI/pull/66) | `b0b8943` | MLflow store moved from the `mlflow-data` branch to S3 (`infra/mlflow-store.yaml`, Sydney, scoped IAM user key; [decision 0004](decisions/0004-mlflow-store-s3.md)) with 7-day candidate-run retention. Credentials and the one-time seed from `mlflow-data` verified in [run 50093628579](https://github.com/wjyi0615/Justick_AI/actions/runs/50093628579) (publish off); first upload comes with the next training run |
 
 Latest verified deploy: [run 49577928018](https://github.com/wjyi0615/Justick_AI/actions/runs/49577928018) at `5af49da` (scheduled; data through 2026-12-15, 54 crop-days fetched including the refetched week), site https://wjyi0615.github.io/Justick_AI/
 
@@ -106,6 +107,6 @@ Latest verified deploy: [run 49577928018](https://github.com/wjyi0615/Justick_AI
 - Near-closure days left out of training and forecasts: in progress ([decision 0003](decisions/0003-near-closure-days.md)).
 - Later: live-performance alert and automatic demotion once enough live forecasts mature.
 - Scheduled runs often start hours late; manual dispatch is still used.
-- Watch `mlflow.db` growth (16 MB, mostly MLflow's own indexes; the `mlflow-data` pack is 4.8 MB after 25 commits). Dropping per-run forecast metrics saves about 6% of metric rows; a retention policy would be the next step.
+- MLflow store in S3 since #66: check the first upload and file size after the next training run; delete the `mlflow-data` branch only after the S3 store has run for a while (needs owner approval). Rotate the S3 key by 2027-03-18.
 
 Known limits: no original Spring/MySQL deployment; daily retraining from scratch, no EWC; no original checkpoint reproduction. Model files are not stored; registry versions point to a model configuration plus the recorded data and code commits.
