@@ -102,8 +102,9 @@ def verify_browser(browser):
     page.screenshot(path=str(OUT / "dashboard-desktop.png"), full_page=True)
 
     page.get_by_label("등급", exact=True).select_option("special")
-    expect(page.get_by_role("link", name="양파", exact=True)).to_have_attribute("href", "/detail/onion/special")
-    page.get_by_role("link", name="양파", exact=True).click()
+    page.get_by_role("button", name="뿌리채소", exact=False).click()
+    expect(page.get_by_role("link", name="양파 상세 보기", exact=True)).to_have_attribute("href", "/detail/onion/special")
+    page.get_by_role("link", name="양파 상세 보기", exact=True).click()
     expect(page.get_by_role("heading", name="양파(특) 거래 가격 바로 보기")).to_be_visible()
     expect(page.get_by_role("figure", name="가격 차트", exact=False)).to_be_visible()
     expect(page.get_by_text("1~7일·14일·28일 후 예측을 이은 선", exact=False)).to_be_visible()
