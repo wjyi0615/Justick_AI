@@ -49,7 +49,7 @@ def create_app(db_path: Path):
         published = {}
         for row in rows:
             published.setdefault(row["crop"], {})[row["grade"]] = {"as_of": row["as_of"], "run_id": row["run_id"]}
-        return [{"key": crop.key, "name": crop.name, "unit": crop.unit,
+        return [{"key": crop.key, "name": crop.name, "group": crop.group, "unit": crop.unit,
                  "grades": [{"grade": grade, **published[crop.key][grade]}
                             for grade in BOTH if grade in published[crop.key]]}
                 for crop in REGISTRY if crop.key in published]

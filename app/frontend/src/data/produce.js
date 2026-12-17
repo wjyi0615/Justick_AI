@@ -9,7 +9,7 @@ export const periods = { daily: '일별', weekly: '주봉', monthly: '월봉' };
 let catalog;
 function loadCatalog() {
   catalog ??= getJSON('/api/catalog')
-    .then(crops => crops.map(crop => ({ key: crop.key, name: crop.name, unit: crop.unit, grades: crop.grades.map(g => g.grade.toLowerCase()) })))
+    .then(crops => crops.map(crop => ({ key: crop.key, name: crop.name, group: crop.group, unit: crop.unit, grades: crop.grades.map(g => g.grade.toLowerCase()) })))
     .catch(error => { catalog = undefined; throw error; });
   return catalog;
 }

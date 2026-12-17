@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { CardWrapper, ItemInfo, ItemName, ItemUnit, ItemPrice, PriceDiffBox, DiffLabel, DiffValue } from './PriceCard.styles';
 import { detailPath } from '../data/produce';
-import { change, isPreviousDay, isThin, money, number, weekAhead } from '../lib/api';
+import { asset, change, isPreviousDay, isThin, money, number, weekAhead } from '../lib/api';
 import Sparkline from './Sparkline';
 
 export default function PriceCard({ item, grade, rows = [], forecast, error, loading }) {
@@ -11,6 +11,7 @@ export default function PriceCard({ item, grade, rows = [], forecast, error, loa
   const ahead = weekAhead(forecast, rows);
   const arrow = gap => (gap > 0 ? '▲' : gap < 0 ? '▼' : '');
   return <CardWrapper as={Link} to={detailPath(item, grade)} aria-label={`${item.name} 상세 보기`}>
+    <img className="card-icon" src={asset(`icons/${item.name}컬.png`)} alt="" width="48" height="48" />
     <ItemInfo>
       <ItemName>{item.name} <ItemUnit as="span">{item.unit}</ItemUnit></ItemName>
       <ItemPrice>{loading ? '조회 중' : money(latest?.price)}</ItemPrice>

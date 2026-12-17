@@ -24,7 +24,7 @@ def test_publication_and_api(tmp_path):
     publish(path,[bundle()])
     with TestClient(create_app(path)) as client:
         assert client.get("/api/health").json()["published_series"] == 1
-        assert client.get("/api/catalog").json() == [{"key": "cabbage", "name": "배추", "unit": "10kg",
+        assert client.get("/api/catalog").json() == [{"key": "cabbage", "name": "배추", "group": "잎채소", "unit": "10kg",
             "grades": [{"grade": "HIGH", "as_of": "2025-06-10", "run_id": "run1"}]}]
         assert client.get("/api/series/cabbage/HIGH").json()[0]["price"] == 1200
         assert client.get("/api/series/cabbage/HIGH?period=weekly").json()[0]["intake"] == 30

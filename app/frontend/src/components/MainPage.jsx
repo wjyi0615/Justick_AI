@@ -1,19 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { grades, detailPath, hasGrade, useCatalog } from '../data/produce';
+import { grades, hasGrade, useCatalog } from '../data/produce';
 import { asset, getJSON } from '../lib/api';
 import PriceCard from './PriceCard';
 import SearchForm from './SearchForm';
 import WeatherBox from './WeatherBox';
 import RequestState from './RequestState';
 import {
-  MainPageWrapper, IntroSection, IntroTitle1, IntroTitle2, CategoryWrapper,
-  CategoryCircle, CategoryText, CardSectionWithWeather, CardWrapperBox,
+  MainPageWrapper, IntroSection, IntroTitle1, IntroTitle2, CardSectionWithWeather, CardWrapperBox,
   TitleRow, Title, PriceDate, CardGrid, WeatherBottomBox,
 } from './MainPage.styles';
 
 export default function MainPage() {
   const [grade, setGrade] = useState('high');
+  const [picked, setGroup] = useState('');
   const [market, setMarket] = useState({});
   const [attempt, setAttempt] = useState(0);
   const catalog = useCatalog();
@@ -31,6 +30,8 @@ export default function MainPage() {
     ]).then(([results, forecasts]) => { if (!controller.signal.aborted) setMarket({ grade, results, forecasts }); });
     return () => controller.abort();
   }, [catalog.items, grade, attempt]);
+  const groups = [...new Set(shown.map(item => item.group))];
+  const group = groups.includes(picked) ? picked : '';
   const results = market.grade === grade ? market.results : undefined;
   const dates = [...new Set((results || []).flatMap(result => result.status === 'fulfilled' && result.value.length ? [result.value.at(-1).label] : []))];
   const failed = results?.some(result => result.status === 'rejected');
@@ -40,12 +41,6 @@ export default function MainPage() {
       <IntroTitle2>가락시장 도매가</IntroTitle2>
       <IntroTitle1 as="h1">농산물 예측서비스 <span style={{ color: '#2DB400' }}>&quot;딱대&quot;</span></IntroTitle1>
       <SearchForm />
-      <CategoryWrapper aria-label="농산물 품목">
-        {catalog.items?.map(item => <CategoryCircle as={Link} to={detailPath(item, grade)} key={item.key}>
-          <img src={asset(`icons/${item.name}컬.png`)} alt="" width="64" height="64" className="category-icon" style={{ marginBottom: '4px' }} />
-          <CategoryText>{item.name}</CategoryText>
-        </CategoryCircle>)}
-      </CategoryWrapper>
     </IntroSection>
     <CardSectionWithWeather>
       <CardWrapperBox>
@@ -56,10 +51,15 @@ export default function MainPage() {
           <Title as="h2">가락시장 도매가격</Title>
           {dates.length > 0 && <PriceDate>기준일({dates.length === 1 ? dates[0].replaceAll('-', '.') : '품목별 상이'})</PriceDate>}
         </TitleRow>
+        {groups.length > 1 && <div className="crop-groups" role="group" aria-label="품목 분류">
+          {['', ...groups].map(name => <button type="button" key={name} aria-pressed={group === name} onClick={() => setGroup(name)}>
+            {name || '전체'} <span>{shown.filter(item => !name || item.group === name).length}</span>
+          </button>)}
+        </div>}
         {!catalog.items && <RequestState request={{ ...catalog, loading: !catalog.error }} />}
         {failed && <div className="market-error" role="alert">일부 가격을 불러오지 못했습니다. <button onClick={() => setAttempt(n => n + 1)}>다시 시도</button></div>}
         <CardGrid aria-label="농산물 가격 목록">
-          {shown.map((item, index) => <PriceCard key={item.key} item={item} grade={grade} rows={results?.[index].value} forecast={market.grade === grade ? market.forecasts?.[index].value : undefined} error={results?.[index].status === 'rejected'} loading={!results} />)}
+          {shown.map((item, index) => (!group || item.group === group) && <PriceCard key={item.key} item={item} grade={grade} rows={results?.[index].value} forecast={market.grade === grade ? market.forecasts?.[index].value : undefined} error={results?.[index].status === 'rejected'} loading={!results} />)}
         </CardGrid>
       </CardWrapperBox>
       <div className="side-boxes">
