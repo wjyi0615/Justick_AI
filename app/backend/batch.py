@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 
+from rebuild.crops import trained_series
 from rebuild.justick import (CROPS, DATA_DIR, GRADES, MODEL_KEYS, InsufficientData, block_label, load_series, near_closures, run,
                              sha256, source_csv)
 from app.backend.promotion import (block_ratio, choose, combine, current_champion, record_champion,
@@ -68,32 +69,31 @@ def batch(source_dir, state_dir, crops=CROPS, grades=GRADES, as_of=None, mlflow_
     checks = {}
     with batch_run(mlflow_uri, tags) as (client, record):
         bundles, skipped, changes, logged = [], [], [], []
-        for crop in crops:
+        for crop, grade in trained_series(crops, grades):
             source = source_csv(crop, source_dir)
-            for grade in grades:
-                metas = {}
-                series = load_series(source, grade, as_of)
-                checks[f"{crop}.{grade}"] = quality(series, today)
-                trading = series[~series["date"].isin(closures)].reset_index(drop=True)
-                try:
-                    for key in model_keys:
-                        run_dir = run(crop, grade, source, state_dir / "runs", as_of=as_of,
-                                      mlflow_uri=mlflow_uri, mlflow_tags=tags, model_key=key, excluded_days=closures)
-                        metas[key] = {**json.loads((run_dir / "metadata.json").read_text()), "run_dir": str(run_dir)}
-                except InsufficientData as exc:
-                    skipped.append(f"{crop}/{grade}: {exc}")
-                    continue
-                if any(sha256(source) != meta["dataset_sha256"] for meta in metas.values()):
-                    raise RuntimeError("Source changed before publication")
-                names = {block_label(b): registered_name(crop, grade, block_label(b))
-                         for b in next(iter(metas.values()))["blocks"]}
-                champions = {label: current_champion(client, name) if client else None for label, name in names.items()}
-                meta, forecast = select(trading, metas, champions)
-                bundles.append((series, meta, forecast, backtest_rows(metas, meta)))
-                logged.append(log_rows(trading, metas, meta))
-                for label, name in names.items():
-                    if meta["selection"]["blocks"][label]["decision"] != champions[label]:
-                        changes.append((name, meta, meta["selection"]["blocks"][label]))
+            metas = {}
+            series = load_series(source, grade, as_of)
+            checks[f"{crop}.{grade}"] = quality(series, today)
+            trading = series[~series["date"].isin(closures)].reset_index(drop=True)
+            try:
+                for key in model_keys:
+                    run_dir = run(crop, grade, source, state_dir / "runs", as_of=as_of,
+                                  mlflow_uri=mlflow_uri, mlflow_tags=tags, model_key=key, excluded_days=closures)
+                    metas[key] = {**json.loads((run_dir / "metadata.json").read_text()), "run_dir": str(run_dir)}
+            except InsufficientData as exc:
+                skipped.append(f"{crop}/{grade}: {exc}")
+                continue
+            if any(sha256(source) != meta["dataset_sha256"] for meta in metas.values()):
+                raise RuntimeError("Source changed before publication")
+            names = {block_label(b): registered_name(crop, grade, block_label(b))
+                     for b in next(iter(metas.values()))["blocks"]}
+            champions = {label: current_champion(client, name) if client else None for label, name in names.items()}
+            meta, forecast = select(trading, metas, champions)
+            bundles.append((series, meta, forecast, backtest_rows(metas, meta)))
+            logged.append(log_rows(trading, metas, meta))
+            for label, name in names.items():
+                if meta["selection"]["blocks"][label]["decision"] != champions[label]:
+                    changes.append((name, meta, meta["selection"]["blocks"][label]))
         if not bundles:
             raise InsufficientData("No series had enough data: " + "; ".join(skipped))
         log = merge_log(read_log(forecast_log), pd.concat(logged, ignore_index=True))

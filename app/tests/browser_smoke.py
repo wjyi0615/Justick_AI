@@ -8,8 +8,7 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
-CROPS = ("cabbage", "onion", "potato", "radish", "sweetpotato", "tomato")
-GRADES = ("HIGH", "SPECIAL")
+from rebuild.crops import trained_series
 BASE = os.getenv("JUSTICK_BASE_URL", "http://127.0.0.1:8080").rstrip("/")
 OUT = Path(os.getenv("JUSTICK_EVIDENCE", "evidence"))
 
@@ -21,8 +20,8 @@ def verify_api(request):
         return r.json()
 
     assert get("/api/health")["published_series"] == 12
-    catalog = get("/api/catalog")
-    assert {(r["crop"], r["grade"]) for r in catalog} == {(c, g) for c in CROPS for g in GRADES}
+    catalog = [{"crop": crop["key"], **grade} for crop in get("/api/catalog") for grade in crop["grades"]]
+    assert {(r["crop"], r["grade"]) for r in catalog} == set(trained_series())
     rows, records = [], []
     for entry in catalog:
         crop, grade = entry["crop"], entry["grade"]
@@ -149,7 +148,7 @@ def verify_browser(browser):
 
     page.get_by_label("품목 검색").fill("고구마 특")
     page.get_by_role("button", name="검색", exact=True).click()
-    expect(page).to_have_url(BASE + "/detail/sweetPotato/special")
+    expect(page).to_have_url(BASE + "/detail/sweetpotato/special")
     expect(page.get_by_role("heading", name="고구마(특) 거래 가격 바로 보기")).to_be_visible()
     page.reload(wait_until="networkidle")
     expect(page.get_by_role("figure", name="가격 차트", exact=False)).to_be_visible()

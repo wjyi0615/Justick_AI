@@ -6,20 +6,19 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from app.backend.api import create_app
-from rebuild.justick import CROPS, GRADES
+from rebuild.crops import trained_series
 
 SERIES_QUERIES = ("period=daily&limit=2", "period=daily&limit=30",
                   "period=weekly&limit=26", "period=monthly&limit=24")
 
 
 def frontend_urls() -> list[str]:
-    urls = []
-    for crop in CROPS:
-        for grade in GRADES:
-            base = f"{crop}/{grade}"
-            urls += [f"/api/series/{base}?{q}" for q in SERIES_QUERIES]
-            urls += [f"/api/forecast/{base}", f"/api/runs/{base}", f"/api/history/{base}",
-                     f"/api/performance/{base}"]
+    urls = ["/api/catalog"]
+    for crop, grade in trained_series():
+        base = f"{crop}/{grade}"
+        urls += [f"/api/series/{base}?{q}" for q in SERIES_QUERIES]
+        urls += [f"/api/forecast/{base}", f"/api/runs/{base}", f"/api/history/{base}",
+                 f"/api/performance/{base}"]
     return urls
 
 

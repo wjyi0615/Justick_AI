@@ -25,6 +25,7 @@ flowchart TD
 
 ### Boundaries
 
+- `rebuild/crops.py`: the crop registry (key, Korean name, katSale codes, package size, grades, trained or fetch-only). Ingest, training, the API and the site read it; adding a crop is one entry and an icon at `app/frontend/public/icons/{name}컬.png`.
 - `app/ingest/kat_sale.py`: Garak (110001) settlements per crop and day, retries transport errors and 5xx, excludes correction trades, aggregates kg trades per grade, merges into CSV and resumes from stored days.
 - `rebuild/justick.py`: feature/target construction for horizons 1–7, 14 and 28 (no Sunday targets), walk-forward evaluation (`Windows`: selection windows and a recent report window), final refit, run metadata, optional MLflow logging. `MODELS` maps model keys to builders. `near_closures` finds market days with almost no intake; the batch leaves them out of training and forecasts. `explain()` splits each forecast into input groups (tree SHAP for HGB/XGBoost, exact linear terms for DLinear).
 - `app/backend/batch.py`: trains every candidate per series, skips series with `InsufficientData`, publishes all selections in one transaction, then updates the registry for changed champions.
@@ -33,7 +34,7 @@ flowchart TD
 - `app/backend/alerts.py`: alerts from step outcomes, `quality.json` and the watchdog's hours since the last success; one GitHub issue per alert, opened, updated and closed.
 - `app/backend/monitoring.py`: forecast log rows (every candidate and persistence per as-of day, the published one marked), same-day replacement, the published model's report-window rows, and scores against persistence and a trend baseline. `/api/performance` reports backtest and live separately.
 - `app/backend/store.py`: prices, runs, forecasts and active pointer; rejects replacing a newer snapshot.
-- `app/backend/api.py`: history aggregates with the usual intake, daily history for the chart (`/api/history`), active forecast with selection and explanations, run history; no model execution per request.
+- `app/backend/api.py`: `/api/catalog` lists the registry crops and grades that were published, in site order, and the site builds its lists from it, so a grade too thin to publish (onion HIGH on katSale) has no card; history aggregates with the usual intake, daily history for the chart (`/api/history`), active forecast with selection and explanations, run history; no model execution per request.
 - `app/backend/export_static.py`: writes each response the frontend requests, through the FastAPI app, for the static site.
 - `app/frontend/`: React site; `VITE_STATIC` reads exported JSON, `VITE_DATA_SOURCE` selects source labels.
 

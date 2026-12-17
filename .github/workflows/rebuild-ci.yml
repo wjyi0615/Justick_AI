@@ -18,7 +18,7 @@ jobs:
       - run: pip install -r rebuild/requirements.txt
       - run: python -m pytest rebuild/tests -q
       - name: Historical data smoke test
-        run: python rebuild/justick.py --crop cabbage --grade HIGH --out rebuild/runs
+        run: python -m rebuild.justick --crop cabbage --grade HIGH --out rebuild/runs
       - uses: actions/upload-artifact@v4
         with:
           name: historical-cabbage-run
