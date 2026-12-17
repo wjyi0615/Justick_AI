@@ -3,7 +3,7 @@ import json
 import httpx
 import pytest
 
-from app.backend.alerts import Alert, evaluate, sync
+from app.ops.alerts import Alert, evaluate, sync
 
 QUALITY = {"checked_on": "2026-12-16", "series": {
     "cabbage.HIGH": {"latest_date": "2026-12-15", "stale_days": 0},

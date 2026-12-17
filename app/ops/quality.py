@@ -6,7 +6,7 @@ from datetime import date, timedelta
 
 import pandas as pd
 
-from app.backend.market_calendar import trading_days
+from app.ops.market_calendar import trading_days
 
 WINDOW_DAYS = 30
 
