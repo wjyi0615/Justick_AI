@@ -75,10 +75,12 @@ def test_real_data_batch(tmp_path):
 
 def test_static_export_mirrors_api_responses(tmp_path):
     from app.backend.export_static import export, frontend_urls, static_path
+    from rebuild.crops import trained_series
     db = tmp_path / "demo.db"
     publish(db, [bundle()])
     out = tmp_path / "site"
-    assert export(db, out) == len(frontend_urls()) - 22  # only cabbage HIGH has a forecast and a record
+    # Only cabbage HIGH has a forecast and a performance record; every other series 404s on both.
+    assert export(db, out) == len(frontend_urls()) - 2 * (len(trained_series()) - 1)
     assert static_path("/api/series/cabbage/HIGH?period=daily&limit=2") == "api/series/cabbage/HIGH/period-daily_limit-2.json"
     with TestClient(create_app(db)) as client:
         for url in ("/api/series/cabbage/HIGH?period=daily&limit=2", "/api/forecast/cabbage/HIGH"):

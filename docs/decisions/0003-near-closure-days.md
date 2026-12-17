@@ -7,7 +7,7 @@ Status: accepted, 2026-12-16
 On some days the Garak market is closed but katSale still records a handful of trades.
 2026-12-12 (Saturday): cabbage special 5.6 t at 14,500 won against 500–1,000 t on other
 Saturdays and 7,562 won the day before; radish has no row. Fetching the day again returns the
-same, so the data is real. Since 2018 there are 20 such days, mostly Saturdays.
+same, so the data is real. Since 2018 there are 20 such days, mostly Saturdays, over the first six crops; with the four crops added in December 2026 the total covers ten, and 2023-01-21 (the Saturday before 설) drops out at 13.8% of the usual intake, leaving 19.
 
 ## Decision
 

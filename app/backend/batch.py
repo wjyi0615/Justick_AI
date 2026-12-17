@@ -71,6 +71,9 @@ def batch(source_dir, state_dir, crops=CROPS, grades=GRADES, as_of=None, mlflow_
         bundles, skipped, changes, logged = [], [], [], []
         for crop, grade in trained_series(crops, grades):
             source = source_csv(crop, source_dir)
+            if not source.exists():  # the 2025 snapshot has the first six crops only
+                skipped.append(f"{crop}/{grade}: no {source.name}")
+                continue
             metas = {}
             series = load_series(source, grade, as_of)
             checks[f"{crop}.{grade}"] = quality(series, today)
