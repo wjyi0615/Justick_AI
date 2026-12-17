@@ -45,7 +45,8 @@ jobs:
           .github/scripts/data-branch.sh checkout forecast-log forecastlog
       - uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ vars.MLFLOW_ROLE_ARN }}
+          aws-access-key-id: ${{ secrets.MLFLOW_AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.MLFLOW_AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ vars.MLFLOW_REGION }}
       - name: Download MLflow store
         env:

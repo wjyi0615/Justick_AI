@@ -47,7 +47,7 @@
 - **스택**: Python(scikit-learn, XGBoost, PyTorch), MLflow, FastAPI, SQLite, React + Vite, GitHub Actions, GitHub Pages, AWS S3
 - **평가**: 시간 순서를 지키는 walk-forward 평가(30일 선정 구간 4개 + 최근 60일 확인 구간). 1~7일·14일·28일 묶음마다 직전 가격(persistence) 대비 오차로 게시 여부를 정하는 승격 게이트
 - **실험 추적**: 매 실행을 MLflow에 기록(데이터·코드 커밋, 학습 코드 해시, 후보 점수, 선택 이유). 묶음별 모델 레지스트리와 `champion` 별칭, 매일의 예측을 run과 연결한 예측 기록
-- **운영**: 서버 없이 하루 두 번 수집·학습·배포. 가격·예측 기록은 git 데이터 브랜치에, MLflow 기록은 S3(CloudFormation, OIDC 역할)에 두고, 실행 실패·수집 실패·데이터 지연·실행 누락은 GitHub 이슈로 자동 알림
+- **운영**: 서버 없이 하루 두 번 수집·학습·배포. 가격·예측 기록은 git 데이터 브랜치에, MLflow 기록은 S3(CloudFormation, 최소 권한 IAM 사용자)에 두고, 실행 실패·수집 실패·데이터 지연·실행 누락은 GitHub 이슈로 자동 알림
 - **품질**: PR마다 CI 6종(단위 테스트, 모델 비교, Docker 통합 실행, 브라우저 스모크 테스트 등). 리팩터링은 바꾸기 전후 실제 출력이 같은지 비교해 확인
 
 ## 해결한 문제 몇 가지
