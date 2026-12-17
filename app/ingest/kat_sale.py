@@ -4,13 +4,14 @@ from __future__ import annotations
 import argparse
 import os
 import time
-from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable
 
 import httpx
 import pandas as pd
+
+from rebuild.crops import BY_KEY
 
 API_URL = "https://apis.data.go.kr/B552845/katSale/trades"
 GARAK = "110001"
@@ -20,28 +21,6 @@ KST = timezone(timedelta(hours=9))
 FIRST_DAY = date(2018, 1, 1)
 LOOKBACK = timedelta(days=7)
 
-
-@dataclass(frozen=True)
-class Item:
-    large: str
-    medium: str
-    unit_kg: int
-
-
-ITEMS = {
-    "cabbage": Item("10", "01", 10),
-    "onion": Item("12", "01", 1),
-    "potato": Item("05", "01", 20),
-    "radish": Item("11", "01", 20),
-    "sweetpotato": Item("05", "02", 10),
-    "tomato": Item("08", "03", 5),
-    # Chosen from the Garak item survey (item-survey.yml, 2025-12-30..2026-12-15): traded on
-    # every sampled day, one package size for 95%+ of volume. Fetched before they are trained.
-    "greenonion": Item("12", "02", 10),   # 대파
-    "headcabbage": Item("10", "04", 8),   # 양배추
-    "pepper": Item("12", "05", 10),       # 풋고추
-    "lettuce": Item("10", "05", 4),       # 상추
-}
 
 Fetch = Callable[[dict], dict]
 
@@ -75,7 +54,7 @@ def http_fetch(service_key: str, transport: httpx.BaseTransport | None = None,
 
 
 def fetch_day(fetch: Fetch, crop: str, day: date, page_size: int = 1000) -> list[dict]:
-    item = ITEMS[crop]
+    item = BY_KEY[crop]
     rows, page = [], 1
     while True:
         body = fetch({"pageNo": page, "numOfRows": page_size,
@@ -93,7 +72,7 @@ def daily_prices(rows: list[dict], crop: str, day: date) -> list[dict]:
 
     Settlement corrections (nonpositive quantity or amount) are left out.
     """
-    unit_kg = ITEMS[crop].unit_kg
+    unit_kg = BY_KEY[crop].unit_kg
     out = []
     for grade_name, rate in GRADES.items():
         trades = [r for r in rows if r["grd_nm"] == grade_name and r["unit_nm"] == "kg"
@@ -126,7 +105,7 @@ def known_days(path: Path) -> set[date]:
     return {date(y, m, d) for y, m, d in data.itertuples(index=False)}
 
 
-def ingest(fetch: Fetch, out_dir: Path, start: date | None, end: date, crops=tuple(ITEMS)) -> int:
+def ingest(fetch: Fetch, out_dir: Path, start: date | None, end: date, crops=tuple(BY_KEY)) -> int:
     """Fetch each (crop, day) that is missing or recent and merge it. Returns the number of days fetched.
 
     Days within a week of the latest stored day are fetched again even if stored: a day
@@ -155,14 +134,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--start", type=date.fromisoformat)
     parser.add_argument("--end", type=date.fromisoformat, default=yesterday)
-    parser.add_argument("--crop", choices=ITEMS, action="append")
+    parser.add_argument("--crop", choices=BY_KEY, action="append")
     parser.add_argument("--out-dir", type=Path,
                         default=Path(os.getenv("JUSTICK_STATE", "app-state")) / "market")
     args = parser.parse_args()
     key = os.environ.get("DATA_GO_KR_KEY")
     if not key:
         parser.error("Set DATA_GO_KR_KEY to the data.go.kr service key")
-    count = ingest(http_fetch(key), args.out_dir, args.start, args.end, tuple(args.crop or ITEMS))
+    count = ingest(http_fetch(key), args.out_dir, args.start, args.end, tuple(args.crop or BY_KEY))
     print(f"Fetched {count} crop-days into {args.out_dir}")
 
 

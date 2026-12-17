@@ -21,6 +21,7 @@ flowchart LR
 
 | 단계 | 구현 |
 | --- | --- |
+| 작물 목록 | [`rebuild/crops.py`](rebuild/crops.py): 품목마다 키·한글 이름·katSale 코드·포장 단위·등급·학습 여부를 한 줄로. 수집·학습·API·사이트가 모두 이 표를 읽고, 사이트는 `/api/catalog`로 게시된 품목·등급만 그림. 품목 추가는 이 표 한 줄과 아이콘 `{이름}컬.png` 하나 |
 | 수집 | [`app/ingest/kat_sale.py`](app/ingest/kat_sale.py): 가락시장(110001) 품목·일자별 정산 거래를 등급별 물량가중 평균가와 거래량(톤)으로 집계. 이미 받은 날짜는 건너뛰어 호출 한도에 걸려도 다음 실행이 이어 받음 |
 | 학습·평가 | [`rebuild/justick.py`](rebuild/justick.py): walk-forward 평가(30일 선정 구간 4개 + 최근 60일 확인 구간, 구간마다 그 전 데이터로만 학습), 정확한 달력 날짜 기준 1~7일·14일·28일 예측(1~7일은 후보마다 모델 하나), persistence 대비 MAE·RMSE·R². 모델은 `MODELS` 표 한 곳에 등록 |
 | 승격 | [`app/backend/promotion.py`](app/backend/promotion.py): 점수 = 기간별 `모델 MAE ÷ 직전 가격 MAE` 평균. 선정 구간과 최근 60일 모두 1 미만이어야 게시하고, 모든 후보가 탈락하면 직전 가격을 그렇게 표시해 게시 |

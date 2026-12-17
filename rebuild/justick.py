@@ -22,9 +22,11 @@ import sklearn
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
+from rebuild.crops import BOTH, TRAINED
+
 ROOT = Path(__file__).resolve().parents[1]
-CROPS = ("cabbage", "onion", "potato", "radish", "sweetpotato", "tomato")
-GRADES = ("HIGH", "SPECIAL")
+CROPS = TRAINED
+GRADES = BOTH
 DATA_DIR = ROOT / "data" / "Data_250610"
 FEATURES = ["price", "intake", "lag1", "lag7", "mean3", "std7", "sin_year", "cos_year", "weekday"]
 # Sequence models (DLinear, LSTM) read the last WINDOW observed prices instead;

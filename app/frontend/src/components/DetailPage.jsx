@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useParams, Link, Navigate, useNavigate } from 'react-router-dom';
 import { Card } from 'react-bootstrap';
-import { produce, grades, periods, detailPath } from '../data/produce';
+import { grades, periods, detailPath, findProduce, hasGrade, useCatalog } from '../data/produce';
 import { useRequest, change, isPreviousDay, money, number } from '../lib/api';
 import { PageWrapper, HeaderTitle, PeriodButtons, PeriodButton, GraphSection } from './DetailPageStyle';
 import StockChart, { RANGES } from './StockChart';
@@ -10,13 +10,13 @@ import PriceTable from './PriceTable';
 import ExperimentPanel from './ExperimentPanel';
 import PerformancePanel from './PerformancePanel';
 import RequestState from './RequestState';
-import { hasGrade, source } from '../data/source';
+import { source } from '../data/source';
 
 function Detail({ item, grade }) {
   const navigate = useNavigate();
   const [period, setPeriod] = useState('daily');
   const [range, setRange] = useState('3m');
-  const base = `${item.apiKey}/${grade.toUpperCase()}`;
+  const base = `${item.key}/${grade.toUpperCase()}`;
   const recent = useRequest(`/api/series/${base}?period=daily&limit=2`);
   const series = useRequest(`/api/series/${base}?period=${period}&limit=${period === 'daily' ? 30 : period === 'weekly' ? 26 : 24}`);
   const forecast = useRequest(`/api/forecast/${base}`);
@@ -65,8 +65,10 @@ function Detail({ item, grade }) {
 
 export default function DetailPage() {
   const { key, grade } = useParams();
-  const item = produce.find(item => item.key === key || item.apiKey === key);
+  const catalog = useCatalog();
+  if (!catalog.items) return <RequestState request={{ ...catalog, loading: !catalog.error }} />;
+  const item = findProduce(catalog.items, key);
   if (!item || !Object.hasOwn(grades, grade)) return <main className="not-found"><h1>품목을 찾을 수 없습니다.</h1><Link to="/">홈으로 돌아가기</Link></main>;
-  if (!hasGrade(item, grade)) return <Navigate to={detailPath(item, grade)} replace />;
+  if (!hasGrade(item, grade) || item.key !== key) return <Navigate to={detailPath(item, grade)} replace />;
   return <Detail key={`${item.key}/${grade}`} item={item} grade={grade} />;
 }

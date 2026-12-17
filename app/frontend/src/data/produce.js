@@ -1,22 +1,40 @@
-import { hasGrade } from './source';
-
-export const produce = [
-  { name: '고구마', key: 'sweetPotato', apiKey: 'sweetpotato', unit: '10kg' },
-  { name: '양파', key: 'onion', apiKey: 'onion', unit: '1kg' },
-  { name: '배추', key: 'cabbage', apiKey: 'cabbage', unit: '10kg' },
-  { name: '감자', key: 'potato', apiKey: 'potato', unit: '20kg' },
-  { name: '무', key: 'radish', apiKey: 'radish', unit: '20kg' },
-  { name: '토마토', key: 'tomato', apiKey: 'tomato', unit: '5kg' },
-];
+import { useEffect, useState } from 'react';
+import { getJSON } from '../lib/api';
 
 export const grades = { high: '상', special: '특' };
 export const periods = { daily: '일별', weekly: '주봉', monthly: '월봉' };
-export const detailPath = (item, grade = 'high') => `/detail/${item.key}/${hasGrade(item, grade) ? grade : 'special'}`;
 
-export function searchProduce(query) {
+// The crop list lives in rebuild/crops.py; /api/catalog lists the crops and grades that
+// were published, in site order. One request serves every page.
+let catalog;
+function loadCatalog() {
+  catalog ??= getJSON('/api/catalog')
+    .then(crops => crops.map(crop => ({ key: crop.key, name: crop.name, unit: crop.unit, grades: crop.grades.map(g => g.grade.toLowerCase()) })))
+    .catch(error => { catalog = undefined; throw error; });
+  return catalog;
+}
+
+export function useCatalog() {
+  const [state, setState] = useState({});
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let live = true;
+    setState({});
+    loadCatalog().then(items => live && setState({ items }), error => live && setState({ error: error.message }));
+    return () => { live = false; };
+  }, [attempt]);
+  return { ...state, retry: () => setAttempt(n => n + 1) };
+}
+
+export const hasGrade = (item, grade) => item.grades.includes(grade);
+export const detailPath = (item, grade = 'high') => `/detail/${item.key}/${hasGrade(item, grade) ? grade : item.grades[0]}`;
+// Old links spelled some keys in camelCase (/detail/sweetPotato).
+export const findProduce = (items, key) => items.find(item => item.key === key.toLowerCase());
+
+export function searchProduce(items, query) {
   const term = query.trim().replace(/\s+/g, '').toLowerCase();
   const grade = term.endsWith('특') ? 'special' : 'high';
   const name = term.replace(/[상특]$/, '');
-  const item = produce.find(item => item.name === name || item.key.toLowerCase() === name);
+  const item = items.find(item => item.name === name || item.key === name);
   return item ? detailPath(item, grade) : null;
 }

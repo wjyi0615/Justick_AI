@@ -10,7 +10,7 @@ Python 3.11 or 3.12, CPU only. No API keys, external services, or GPU required.
 python -m venv .venv
 source .venv/bin/activate
 pip install -r rebuild/requirements.txt
-python rebuild/justick.py --crop cabbage --grade HIGH --out rebuild/runs
+python -m rebuild.justick --crop cabbage --grade HIGH --out rebuild/runs
 python -m pytest rebuild/tests -q
 ```
 
@@ -43,7 +43,7 @@ The legacy PredictionManager emits 28 consecutive dates by merging forecasts and
 
 ```bash
 pip install -r rebuild/requirements-mlflow.txt
-python rebuild/justick.py --crop cabbage --grade HIGH --mlflow-uri sqlite:///rebuild/runs/mlflow.db
+python -m rebuild.justick --crop cabbage --grade HIGH --mlflow-uri sqlite:///rebuild/runs/mlflow.db
 mlflow ui --backend-store-uri sqlite:///rebuild/runs/mlflow.db
 ```
 
@@ -59,7 +59,7 @@ The default model remains HistGradientBoostingRegressor. The optional XGBoost ad
 
 ```sh
 pip install -r rebuild/requirements-xgboost.txt
-python rebuild/justick.py --crop cabbage --grade HIGH --model xgboost
+python -m rebuild.justick --crop cabbage --grade HIGH --model xgboost
 python -m rebuild.compare --crop cabbage --grade HIGH --out rebuild/runs/comparison-001
 ```
 

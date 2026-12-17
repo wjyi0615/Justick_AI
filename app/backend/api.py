@@ -11,9 +11,10 @@ from fastapi import FastAPI, HTTPException, Query
 
 from app.backend.monitoring import report
 from app.backend.store import connect, initialize
+from rebuild.crops import BOTH, BY_KEY, REGISTRY
 
-Crop = Literal["cabbage", "onion", "potato", "radish", "sweetpotato", "tomato"]
-Grade = Literal["HIGH", "SPECIAL"]
+Crop = Literal[tuple(BY_KEY)]
+Grade = Literal[BOTH]
 Period = Literal["daily", "weekly", "monthly"]
 
 # A day's intake is compared with the median of the observations before it,
@@ -41,10 +42,17 @@ def create_app(db_path: Path):
 
     @app.get("/api/catalog")
     def catalog():
+        """Crops with at least one published series, in site order; the site builds its lists from this."""
         with closing(connect(db_path)) as db:
             rows = db.execute("""SELECT a.crop,a.grade,r.as_of,r.id AS run_id
-                FROM active a JOIN runs r ON a.run_id=r.id ORDER BY a.crop,a.grade""").fetchall()
-        return [dict(row) for row in rows]
+                FROM active a JOIN runs r ON a.run_id=r.id""").fetchall()
+        published = {}
+        for row in rows:
+            published.setdefault(row["crop"], {})[row["grade"]] = {"as_of": row["as_of"], "run_id": row["run_id"]}
+        return [{"key": crop.key, "name": crop.name, "unit": crop.unit,
+                 "grades": [{"grade": grade, **published[crop.key][grade]}
+                            for grade in BOTH if grade in published[crop.key]]}
+                for crop in REGISTRY if crop.key in published]
 
     @app.get("/api/series/{crop}/{grade}")
     def series(crop: Crop, grade: Grade, period: Period = "daily",
