@@ -10,6 +10,7 @@ import argparse
 import json
 import os
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 
 import httpx
@@ -17,6 +18,7 @@ import httpx
 LABEL = "alert"
 STALE_DAYS = 2          # trading days the newest stored day may lag before the data counts as delayed
 MISSED_HOURS = 36       # hours without a successful daily run
+INGEST_FAILURES = 2     # katSale fetches failed in a row; one failure is usually a brief outage
 
 
 @dataclass(frozen=True)
@@ -31,16 +33,32 @@ def _marker(key: str) -> str:
     return f"<!-- alert:{key} -->"
 
 
+def record_ingest(path: Path, outcome: str, now: str) -> dict:
+    """Update the fetch record kept on market-data: failures in a row and the last success."""
+    status = json.loads(path.read_text()) if path.exists() else {"consecutive_failures": 0, "last_success": None}
+    if outcome == "success":
+        status = {"consecutive_failures": 0, "last_success": now}
+    elif outcome == "failure":
+        status["consecutive_failures"] += 1
+    path.write_text(json.dumps(status, indent=2) + "\n")
+    return status
+
+
 def evaluate(outcomes: dict[str, str] | None = None, quality: dict | None = None,
-             hours_since_success: float | None = None) -> dict[str, Alert]:
+             hours_since_success: float | None = None, ingest: dict | None = None) -> dict[str, Alert]:
     alerts = {}
     if outcomes is not None:
-        failed = [step for step, outcome in outcomes.items() if outcome == "failure"]
+        # A failed fetch does not stop the run (it trains on stored data), so it is judged by `ingest`.
+        failed = [step for step, outcome in outcomes.items() if outcome == "failure" and step != "ingest"]
         lines = [f"- `{step}`: {outcome}" for step, outcome in outcomes.items()]
-        if failed == ["ingest"]:
-            lines.append("\n수집만 실패했다면 학습과 배포는 저장된 데이터로 계속했습니다.")
         alerts["pipeline-failed"] = Alert("pipeline-failed", bool(failed), "[알림] 일일 실행 실패",
                                           "단계별 결과:\n" + "\n".join(lines))
+    if ingest is not None:
+        alerts["ingest-failed"] = Alert(
+            "ingest-failed", ingest["consecutive_failures"] >= INGEST_FAILURES, "[알림] 가락시장 수집 실패",
+            f"katSale 수집이 {ingest['consecutive_failures']}번 연속 실패했습니다 (기준 {INGEST_FAILURES}번). "
+            f"마지막 성공: {ingest['last_success'] or '기록 없음'}.\n\n학습과 배포는 저장된 데이터로 계속합니다. "
+            "API 키, 공공데이터포털 장애, 호출 한도를 확인하세요.")
     if quality is not None:
         series = quality["series"]
         # The market as a whole: a single thinly traded series lagging is not a delay.
@@ -93,11 +111,19 @@ def main():
                         help="Step or job result (success, failure, skipped, cancelled)")
     parser.add_argument("--quality", type=Path, help="quality.json from the batch; skipped if missing")
     parser.add_argument("--hours-since-success", type=float)
+    parser.add_argument("--ingest-status", type=Path, help="ingest-status.json from market-data; skipped if missing")
+    parser.add_argument("--record-ingest", metavar="OUTCOME",
+                        help="Only update --ingest-status with this fetch outcome, then exit")
     parser.add_argument("--dry-run", action="store_true", help="Print alerts without touching issues")
     args = parser.parse_args()
+    if args.record_ingest:
+        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        print(record_ingest(args.ingest_status, args.record_ingest, now))
+        return
+    ingest = json.loads(args.ingest_status.read_text()) if args.ingest_status and args.ingest_status.exists() else None
     quality = json.loads(args.quality.read_text()) if args.quality and args.quality.exists() else None
     outcomes = dict(o.split("=", 1) for o in args.outcome) or None
-    alerts = evaluate(outcomes, quality, args.hours_since_success)
+    alerts = evaluate(outcomes, quality, args.hours_since_success, ingest)
     for alert in alerts.values():
         print(f"{alert.key}: {'ACTIVE' if alert.active else 'ok'}")
     if args.dry_run or not alerts:
