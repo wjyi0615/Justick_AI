@@ -1,12 +1,13 @@
 import json
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from rebuild.justick import (FEATURES, Windows, load_series, make_examples, make_features, near_closures, run, sha256,
-                             split_examples)
+from rebuild.data import FEATURES, load_series, make_examples, make_features, near_closures, split_examples
+from rebuild.evaluate import Windows
+from rebuild.record import code_sha256, sha256
+from rebuild.justick import run
 
 
 def sample(n=240):
@@ -60,7 +61,7 @@ def test_end_to_end(tmp_path):
     result = run("cabbage", "SPECIAL", path, tmp_path / "runs", Windows(folds=2, fold_days=15, report_days=30))
     meta = json.loads((result / "metadata.json").read_text())
     assert meta["dataset_sha256"] == sha256(path)
-    assert meta["training_code_sha256"] == sha256(Path(__file__).resolve().parents[1] / "justick.py")
+    assert meta["training_code_sha256"] == code_sha256()
     assert meta["versions"]["python"]
     assert [e["horizon_days"] for e in meta["evaluation"]] == [1, 2, 3, 4, 5, 6, 7, 14, 28]
     assert {e["block"] for e in meta["evaluation"]} == {"1-7", "14", "28"}
@@ -80,7 +81,7 @@ def test_end_to_end(tmp_path):
 
 
 def test_blocks_parse_and_label():
-    from rebuild.justick import block_label, parse_blocks
+    from rebuild.evaluate import block_label, parse_blocks
     assert parse_blocks("1-7,14,28") == ((1, 2, 3, 4, 5, 6, 7), (14,), (28,))
     assert [block_label(b) for b in parse_blocks("1-7,14,28")] == ["1-7", "14", "28"]
 

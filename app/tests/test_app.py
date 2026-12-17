@@ -8,7 +8,7 @@ from app.backend.api import create_app
 from app.backend.store import publish
 from app.backend.batch import batch
 from app.backend.monitoring import BACKTEST_COLUMNS
-from rebuild.justick import DATA_DIR
+from rebuild.data import DATA_DIR
 
 NO_BACKTEST = pd.DataFrame(columns=BACKTEST_COLUMNS)
 

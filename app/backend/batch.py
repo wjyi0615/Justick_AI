@@ -9,9 +9,12 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 
-from rebuild.crops import trained_series
-from rebuild.justick import (CROPS, DATA_DIR, GRADES, MODEL_KEYS, InsufficientData, block_label, load_series, near_closures, run,
-                             sha256, source_csv)
+from rebuild.crops import BOTH, TRAINED, trained_series
+from rebuild.data import DATA_DIR, InsufficientData, load_series, near_closures, source_csv
+from rebuild.evaluate import block_label
+from rebuild.models import MODEL_KEYS
+from rebuild.record import sha256
+from rebuild.justick import run
 from app.backend.promotion import (block_ratio, choose, combine, current_champion, record_champion,
                                    registered_name)
 from app.backend.monitoring import backtest_rows, log_rows, merge_log, read_log
@@ -57,7 +60,7 @@ def select(series, metas, champions):
     return combine(series, metas, forecasts, decisions)
 
 
-def batch(source_dir, state_dir, crops=CROPS, grades=GRADES, as_of=None, mlflow_uri=None, mlflow_tags=None,
+def batch(source_dir, state_dir, crops=TRAINED, grades=BOTH, as_of=None, mlflow_uri=None, mlflow_tags=None,
           model_keys=MODEL_KEYS[:1], forecast_log=None, today=None, keep_near_closures=False):
     """`forecast_log`: CSV that keeps every day's forecasts for monitoring; appended on success.
     `today` (default: now in Seoul) dates the data-quality checks written to quality.json.
@@ -121,8 +124,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-dir", type=Path, default=DATA_DIR)
     parser.add_argument("--state-dir", type=Path, default=Path(os.getenv("JUSTICK_STATE", "app-state")))
-    parser.add_argument("--crop", choices=CROPS, action="append")
-    parser.add_argument("--grade", choices=GRADES, action="append")
+    parser.add_argument("--crop", choices=TRAINED, action="append")
+    parser.add_argument("--grade", choices=BOTH, action="append")
     parser.add_argument("--as-of", help="Historical snapshot date YYYY-MM-DD")
     parser.add_argument("--model", choices=MODEL_KEYS, action="append",
                         help="Candidate model; repeat to compare. Default: the first registered model")
@@ -136,7 +139,7 @@ def main():
                         help="CSV of every day's forecasts, appended after a successful publish")
     args = parser.parse_args()
     tags = dict(tag.split("=", 1) for tag in args.mlflow_tag)
-    batch(args.source_dir, args.state_dir, args.crop or CROPS, args.grade or GRADES, args.as_of,
+    batch(args.source_dir, args.state_dir, args.crop or TRAINED, args.grade or BOTH, args.as_of,
           args.mlflow_uri, tags, tuple(args.model or MODEL_KEYS[:1]),
           args.forecast_log, keep_near_closures=args.keep_near_closures)
 

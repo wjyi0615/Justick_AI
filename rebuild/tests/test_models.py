@@ -4,8 +4,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from rebuild.justick import (FEATURES, MODEL_KEYS, WINDOW_COLUMNS, load_model, model_columns, model_factory,
-                             source_csv, model_parameters, save_model)
+from rebuild.data import FEATURES, WINDOW_COLUMNS, source_csv
+from rebuild.models import MODEL_KEYS, load_model, model_columns, model_factory, model_parameters, save_model
 from rebuild.compare import compare
 
 
@@ -57,7 +57,7 @@ def test_unknown_model():
 
 
 def test_dlinear_learns_a_linear_trend():
-    from rebuild.justick import DLinear
+    from rebuild.models import DLinear
     rng = np.random.default_rng(0)
     start = rng.uniform(900, 1100, size=300)
     slope = rng.uniform(-5, 5, size=300)
@@ -70,7 +70,7 @@ def test_dlinear_learns_a_linear_trend():
 
 def test_lstm_is_reproducible_with_the_fixed_seed():
     pytest.importorskip("torch")
-    from rebuild.justick import LSTMForecaster
+    from rebuild.models import LSTMForecaster
     rng = np.random.default_rng(1)
     X = pd.DataFrame(1000 + np.cumsum(rng.normal(size=(80, len(WINDOW_COLUMNS))), axis=1), columns=WINDOW_COLUMNS)
     y = X["w0"] * 1.01
@@ -80,7 +80,7 @@ def test_lstm_is_reproducible_with_the_fixed_seed():
 
 
 def test_sequence_models_fit_one_head_per_horizon():
-    from rebuild.justick import DLinear
+    from rebuild.models import DLinear
     rng = np.random.default_rng(3)
     X = pd.DataFrame(1000 + np.cumsum(rng.normal(size=(200, len(WINDOW_COLUMNS))), axis=1), columns=WINDOW_COLUMNS)
     X["horizon"] = np.repeat([1, 7], 100)
@@ -94,7 +94,7 @@ def test_sequence_models_fit_one_head_per_horizon():
 def test_explanations_add_up_to_the_prediction(key):
     if key == "xgboost":
         pytest.importorskip("xgboost")
-    from rebuild.justick import explain
+    from rebuild.models import explain
     rng = np.random.default_rng(7)
     X = pd.DataFrame(rng.normal(size=(150, len(FEATURES))), columns=FEATURES)
     walk = 1000 + np.cumsum(rng.normal(size=(150, len(WINDOW_COLUMNS))), axis=1)
@@ -112,5 +112,5 @@ def test_explanations_add_up_to_the_prediction(key):
 
 
 def test_lstm_has_no_explanation():
-    from rebuild.justick import LSTMForecaster, explain
+    from rebuild.models import LSTMForecaster, explain
     assert explain(LSTMForecaster(), pd.DataFrame()) is None

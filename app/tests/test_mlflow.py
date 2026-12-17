@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 
 from app.backend.batch import batch
-from rebuild.justick import DATA_DIR
+from rebuild.data import DATA_DIR
 
 mlflow = pytest.importorskip("mlflow")
 

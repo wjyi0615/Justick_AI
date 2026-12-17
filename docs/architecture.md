@@ -11,7 +11,7 @@ flowchart TD
   A[data.go.kr katSale API] --> B[app/ingest/kat_sale.py]
   B --> C[(market-data branch: per-crop CSV)]
   C --> D[app/backend/batch.py]
-  D --> E[rebuild/justick.py: features, walk-forward windows, final refit per candidate]
+  D --> E[rebuild: features, walk-forward windows, final refit per candidate]
   E --> F[app/backend/promotion.py: score vs persistence, champion margin]
   E -. nested runs .-> G[(mlflow-data branch: MLflow SQLite)]
   F -. champion alias .-> G
@@ -27,7 +27,7 @@ flowchart TD
 
 - `rebuild/crops.py`: the crop registry (key, Korean name, katSale codes, package size, grades, trained or fetch-only). Ingest, training, the API and the site read it; adding a crop is one entry and an icon at `app/frontend/public/icons/{name}컬.png`.
 - `app/ingest/kat_sale.py`: Garak (110001) settlements per crop and day, retries transport errors and 5xx, excludes correction trades, aggregates kg trades per grade, merges into CSV and resumes from stored days.
-- `rebuild/justick.py`: feature/target construction for horizons 1–7, 14 and 28 (no Sunday targets), walk-forward evaluation (`Windows`: selection windows and a recent report window), final refit, run metadata, optional MLflow logging. `MODELS` maps model keys to builders. `near_closures` finds market days with almost no intake; the batch leaves them out of training and forecasts. `explain()` splits each forecast into input groups (tree SHAP for HGB/XGBoost, exact linear terms for DLinear).
+- `rebuild/`, one file per concern: `data.py` reads a series and builds features and examples, and `near_closures` finds market days with almost no intake (the batch leaves them out of training and forecasts); `models.py` holds the candidates (`MODELS` maps model keys to builders) and `explain()`; `evaluate.py` holds walk-forward evaluation (`Windows`: selection windows and a recent report window), horizon blocks and metrics; `record.py` holds hashes, the HTML report and MLflow logging; `justick.py` runs one series (horizons 1–7, 14 and 28, no Sunday targets) through evaluation and the final refit. `explain()` splits each forecast into input groups (tree SHAP for HGB/XGBoost, exact linear terms for DLinear).
 - `app/backend/batch.py`: trains every candidate per series, skips series with `InsufficientData`, publishes all selections in one transaction, then updates the registry for changed champions.
 - `app/backend/promotion.py`: relative-MAE score per block (1–7, 14, 28) on the selection windows, a veto when the recent window loses to persistence, selection with a 2% champion margin, persistence forecast, combining the chosen blocks into one forecast, registry helpers.
 - `app/backend/market_calendar.py`: Garak trading days (closures differ from public holidays). `app/backend/quality.py`: per-series data quality on that calendar.

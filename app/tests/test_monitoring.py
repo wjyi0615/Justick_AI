@@ -6,7 +6,7 @@ from app.backend.api import create_app
 from app.backend.batch import batch
 from app.backend.monitoring import LOG_COLUMNS, backtest_rows, log_rows, merge_log, scores
 from app.backend.store import publish
-from rebuild.justick import DATA_DIR
+from rebuild.data import DATA_DIR
 
 # 2026-12-10 is a Thursday: +1 and +14 days are Friday 12/11 and Thursday 12/24.
 SERIES = pd.DataFrame({"date": pd.to_datetime(["2026-12-09", "2026-12-10"]), "avg_price": [140.0, 150.0],
