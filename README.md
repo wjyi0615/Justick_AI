@@ -16,52 +16,7 @@
 
 ## 어떻게 동작하나요
 
-```mermaid
-flowchart LR
-    API["🌾 공공데이터포털<br/>가락시장 정산 API"]
-
-    subgraph GHA["⚙️ GitHub Actions · 매일 06:31, 12:31"]
-        direction LR
-        I["① 수집<br/>10개 품목 정산<br/>최근 7일 다시 받기"]
-        T["② 학습·평가<br/>HGB · XGBoost · DLinear<br/>walk-forward 5구간"]
-        G{"③ 승격 게이트<br/>직전 가격보다<br/>정확한가?"}
-        X["④ 내보내기<br/>API 응답 → 정적 JSON<br/>React 빌드"]
-        I --> T --> G
-        G -->|"예: 모델 예측"| X
-        G -->|"아니오: 예측 보류"| X
-    end
-
-    subgraph DATA["🗂️ git 데이터 브랜치"]
-        direction TB
-        MD[("market-data<br/>가격 CSV")]
-        ML[("mlflow-data<br/>실험 기록 · 레지스트리")]
-        FL[("forecast-log<br/>매일의 예측")]
-    end
-
-    SITE["🌐 GitHub Pages<br/>딱대 사이트"]
-    ISSUE["🔔 GitHub Issues<br/>실패 · 지연 알림"]
-    WD["⏰ watchdog<br/>6시간마다 확인"]
-
-    API --> I
-    I -.저장.-> MD
-    MD -.읽기.-> T
-    T -.기록.-> ML
-    G -.champion.-> ML
-    X -.기록.-> FL
-    FL -.실전 채점.-> X
-    X --> SITE
-    GHA -.실패.-> ISSUE
-    WD -.실행 누락.-> ISSUE
-
-    classDef step fill:#f4faf0,stroke:#2DB400,color:#1e1e1e
-    classDef gate fill:#fff7e6,stroke:#e8890c,color:#1e1e1e
-    classDef store fill:#ffffff,stroke:#8a9099,color:#1e1e1e
-    classDef out fill:#eef4ff,stroke:#2563eb,color:#1e1e1e
-    class I,T,X step
-    class G gate
-    class MD,ML,FL store
-    class SITE,ISSUE,WD,API out
-```
+![딱대 아키텍처: GitHub Actions가 수집, 학습·평가, 승격 게이트, 배포를 돌리고 결과를 git 데이터 브랜치와 GitHub Pages에 남긴다](docs/images/architecture.png)
 
 1. **수집**: 공공 API에서 가락시장 정산을 받아 품목·등급별 평균가와 반입량을 만듭니다. 정산이 나중에 정정되기도 해서 최근 7일은 매번 다시 받습니다.
 2. **학습·평가**: 모델 3개를 품목·등급마다 학습하고, 과거를 여러 구간으로 나눠 "그 전 데이터만 보고 맞혀 보기"로 평가합니다.
