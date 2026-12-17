@@ -11,7 +11,7 @@ import {
 } from './MainPage.styles';
 
 export default function MainPage() {
-  const [grade, setGrade] = useState('high');
+  const [grade, setGrade] = useState('special');
   const [picked, setGroup] = useState('');
   const [market, setMarket] = useState({});
   const [attempt, setAttempt] = useState(0);

@@ -199,7 +199,7 @@ def verify_browser(browser):
     mobile.get_by_role("button", name="검색 메뉴").click()
     mobile.get_by_label("품목 검색").fill("무")
     mobile.get_by_role("button", name="검색", exact=True).click()
-    expect(mobile.get_by_role("heading", name="무(상) 거래 가격 바로 보기")).to_be_visible()
+    expect(mobile.get_by_role("heading", name="무(특) 거래 가격 바로 보기")).to_be_visible()
     assert not errors, errors
     mobile.close()
 
