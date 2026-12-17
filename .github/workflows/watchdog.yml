@@ -28,4 +28,4 @@ jobs:
       - name: Open, update or close the alert issue
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: python -m app.backend.alerts --hours-since-success "${{ steps.last.outputs.hours }}"
+        run: python -m app.ops.alerts --hours-since-success "${{ steps.last.outputs.hours }}"

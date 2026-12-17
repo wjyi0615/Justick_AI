@@ -18,7 +18,7 @@ from rebuild.justick import run
 from app.backend.promotion import (block_ratio, choose, combine, current_champion, record_champion,
                                    registered_name)
 from app.backend.monitoring import backtest_rows, log_rows, merge_log, read_log
-from app.backend.quality import quality
+from app.ops.quality import quality
 from app.backend.store import publish
 
 @contextlib.contextmanager

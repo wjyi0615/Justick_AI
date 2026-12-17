@@ -6,6 +6,7 @@ RUN pip install --no-cache-dir -r app/requirements.txt
 COPY rebuild/*.py rebuild/
 COPY app/backend app/backend
 COPY app/ingest app/ingest
+COPY app/ops app/ops
 COPY data/Data_250610/*.csv data/Data_250610/
 ENV JUSTICK_STATE=/state OMP_NUM_THREADS=2 PYTHONUNBUFFERED=1
 CMD ["uvicorn","app.backend.api:app_factory","--factory","--host","0.0.0.0","--port","8000"]

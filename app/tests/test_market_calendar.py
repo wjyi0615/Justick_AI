@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from app.backend.market_calendar import is_trading_day
+from app.ops.market_calendar import is_trading_day
 
 
 @pytest.mark.parametrize("day, open_", [

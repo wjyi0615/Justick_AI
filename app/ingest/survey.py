@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from app.backend.market_calendar import is_trading_day
+from app.ops.market_calendar import is_trading_day
 from app.ingest.kat_sale import GARAK, Fetch, http_fetch
 
 

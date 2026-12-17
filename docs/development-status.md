@@ -77,7 +77,8 @@ Same merge rule as above (squash, pinned to the PR head, all checks passed).
 | [#50](https://github.com/wjyi0615/Justick_AI/pull/50) | `228ecab` | Icons at 256 px |
 | [#51](https://github.com/wjyi0615/Justick_AI/pull/51) | `6667823` | Crop registry `rebuild/crops.py`; the site builds its lists from `/api/catalog` (outputs and screenshots identical to main) |
 | [#52](https://github.com/wjyi0615/Justick_AI/pull/52) | `937e523` | 대파·양배추·상추 (특) and 풋고추 (상·특) trained and shown; near closures judged over all ten crops |
-| [#54](https://github.com/wjyi0615/Justick_AI/pull/54) | | `rebuild/justick.py` split into `data`, `models`, `evaluate`, `record` and the runner (outputs identical to main) |
+| [#54](https://github.com/wjyi0615/Justick_AI/pull/54) | `b0308e0` | `rebuild/justick.py` split into `data`, `models`, `evaluate`, `record` and the runner (outputs identical to main) |
+| [#55](https://github.com/wjyi0615/Justick_AI/pull/55) | | Alerts, data quality and the market calendar moved to `app/ops` |
 
 Latest verified deploy: [run 49577928018](https://github.com/wjyi0615/Justick_AI/actions/runs/49577928018) at `5af49da` (scheduled; data through 2026-12-15, 54 crop-days fetched including the refetched week), site https://wjyi0615.github.io/Justick_AI/
 

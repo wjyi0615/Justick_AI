@@ -2,7 +2,7 @@ from datetime import date
 
 import pandas as pd
 
-from app.backend.quality import quality
+from app.ops.quality import quality
 
 
 def series(days, prices):
