@@ -66,57 +66,6 @@ export const IntroSearchBar = styled.input`
   }
 `;
 
-export const CategoryWrapper = styled.div`
-  display: flex;
-  justify-content: flex-start;
-  gap: 24px;
-  margin-top: 16px;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  padding: 8px 16px;
-  max-width: 100%;
-  &::-webkit-scrollbar {
-    height: 2px;
-  }
-  &::-webkit-scrollbar-thumb {
-    background-color: rgba(0,0,0,0.1);
-    border-radius: 4px;
-  }
-  &::-webkit-scrollbar-track {
-    background-color: transparent;
-  }
-`;
-
-export const CategoryCircle = styled.div`
-  width: 96px;
-  flex: 0 0 96px;
-  height: 96px;
-  @media (max-width: 600px) { width: 72px; flex-basis: 72px; height: 72px; }
-  border-radius: 50%;
-  background-color: white;
-  display: flex;
-  flex-direction: column; /* 아이콘과 텍스트를 세로로 배치 */
-  align-items: center; /* 수평 정렬: 가운데 */
-  justify-content: center; /* 수직 정렬: 가운데 */
-  margin: 0 -5px;
-  transition: filter 0.3s ease, transform 0.2s ease;
-
-  box-shadow: none;
-
-  &:hover {
-    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.15);
-
-    transform: translateY(-2px);
-  }
-
-  cursor: pointer;
-`;
-
-export const CategoryText = styled.div`
-  font-size: 14px;
-  color: #1e1e1e;
-`;
-
 export const CardSectionWithWeather = styled.div`
   display: flex;
   justify-content: center;

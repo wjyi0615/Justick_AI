@@ -116,7 +116,6 @@ footer a { text-decoration: underline; }
   .forecast-reason th, .forecast-reason td { font-size: 13px; padding: 6px 4px; }
 }
 @media (max-width: 600px) {
-  .category-icon { width: 48px; height: 48px; }
   .price-table th, .price-table td { padding: 7px 4px; font-size: 12px; }
   .badge-forecast { display: block; margin-left: 0; }
   .nav-search { max-width: none; padding: 12px 0; }
@@ -134,3 +133,17 @@ footer a { text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; }
 }
+
+.crop-groups { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 16px; }
+.crop-groups button {
+  border: 1px solid #dfe3e8; background: #fff; color: #333; border-radius: 999px;
+  padding: 6px 14px; font-size: 14px; cursor: pointer;
+}
+.crop-groups button span { color: #8a9099; margin-left: 2px; }
+.crop-groups button[aria-pressed="true"] { background: #2DB400; border-color: #2DB400; color: #fff; font-weight: 600; }
+.crop-groups button[aria-pressed="true"] span { color: #e6f7dc; }
+.crop-groups button:focus-visible { outline: 2px solid #1d7a00; outline-offset: 2px; }
+
+.card-icon { position: absolute; top: 14px; right: 14px; width: 48px; height: 48px; pointer-events: none; }
+@media (max-width: 600px) { .card-icon { top: 10px; right: 10px; width: 36px; height: 36px; } }
+.detail-icon { width: 44px; height: 44px; vertical-align: middle; margin-right: 8px; }

@@ -10,6 +10,7 @@ export const CardWrapper = styled.div`
   color: inherit;
   text-decoration: none;
   padding: 16px;
+  position: relative;
   border-radius: 16px;                 // 둥근 테두리
   min-width: 0;
   min-height: 0;

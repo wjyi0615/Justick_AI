@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useParams, Link, Navigate, useNavigate } from 'react-router-dom';
 import { Card } from 'react-bootstrap';
 import { grades, periods, detailPath, findProduce, hasGrade, useCatalog } from '../data/produce';
-import { useRequest, change, isPreviousDay, money, number } from '../lib/api';
+import { asset, useRequest, change, isPreviousDay, money, number } from '../lib/api';
 import { PageWrapper, HeaderTitle, PeriodButtons, PeriodButton, GraphSection } from './DetailPageStyle';
 import StockChart, { RANGES } from './StockChart';
 import ForecastReason from './ForecastReason';
@@ -28,7 +28,7 @@ function Detail({ item, grade }) {
     { key: 'intake', title: '가락시장 반입량', unit: `(${source.intakeUnit})`, org: source.org, value: number(latest?.intake), delta: change(latest?.intake, rows.at(-2)?.intake) },
   ];
   return <PageWrapper>
-    <HeaderTitle as="h1"><span className="highlight">{item.name}({grades[grade]}) 거래 가격</span>{' '}<span className="normal">바로 보기</span></HeaderTitle>
+    <HeaderTitle as="h1"><img className="detail-icon" src={asset(`icons/${item.name}컬.png`)} alt="" width="44" height="44" /><span className="highlight">{item.name}({grades[grade]}) 거래 가격</span>{' '}<span className="normal">바로 보기</span></HeaderTitle>
     <div className="detail-grade"><label>등급 <select aria-label="등급" value={grade} onChange={e => navigate(detailPath(item, e.target.value))}>{Object.entries(grades).filter(([key]) => hasGrade(item, key)).map(([key, label]) => <option key={key} value={key}>{label} 등급</option>)}</select></label></div>
     <div className="detail-cards">
       {cards.map(card => <Card key={card.key} className={`detail-card ${card.key === 'price' ? 'selected' : ''}`}>
