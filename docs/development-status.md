@@ -80,7 +80,8 @@ Same merge rule as above (squash, pinned to the PR head, all checks passed).
 | [#54](https://github.com/wjyi0615/Justick_AI/pull/54) | `b0308e0` | `rebuild/justick.py` split into `data`, `models`, `evaluate`, `record` and the runner (outputs identical to main) |
 | [#55](https://github.com/wjyi0615/Justick_AI/pull/55) | `4fdaed1` | Alerts, data quality and the market calendar moved to `app/ops` |
 | [#56](https://github.com/wjyi0615/Justick_AI/pull/56) | `9c89015` | A failed katSale fetch alerts only on the second failure in a row |
-| [#57](https://github.com/wjyi0615/Justick_AI/pull/57) | | Main page: group filter (잎채소·뿌리채소·열매채소) in place of the icon row; icons on each card and the detail title |
+| [#57](https://github.com/wjyi0615/Justick_AI/pull/57) | `4d168e1` | Main page: group filter (잎채소·뿌리채소·열매채소) in place of the icon row; icons on each card and the detail title |
+| [#58](https://github.com/wjyi0615/Justick_AI/pull/58) | | Link previews: description and Open Graph tags, `og.png` (1200×630) |
 
 Latest verified deploy: [run 49577928018](https://github.com/wjyi0615/Justick_AI/actions/runs/49577928018) at `5af49da` (scheduled; data through 2026-12-15, 54 crop-days fetched including the refetched week), site https://wjyi0615.github.io/Justick_AI/
 
