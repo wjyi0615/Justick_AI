@@ -25,8 +25,11 @@ LOOKBACK = timedelta(days=7)
 Fetch = Callable[[dict], dict]
 
 
+# katSale drops connections for minutes at a time (three of four runs on 2026-12-16..17 lost the
+# first request for 2.5 minutes). Waits of 30 s, 1, 2 and 4 minutes plus five 30 s timeouts give
+# one request about 10 minutes before the run gives up and trains on stored data.
 def http_fetch(service_key: str, transport: httpx.BaseTransport | None = None,
-               attempts: int = 4, backoff: float = 5) -> Fetch:
+               attempts: int = 5, backoff: float = 30) -> Fetch:
     client = httpx.Client(timeout=30, transport=transport)
 
     def get(params: dict) -> httpx.Response:
