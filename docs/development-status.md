@@ -76,7 +76,7 @@ Same merge rule as above (squash, pinned to the PR head, all checks passed).
 | [#49](https://github.com/wjyi0615/Justick_AI/pull/49) | `ea2eba8` | Unified produce icons, four new ones (Codex) |
 | [#50](https://github.com/wjyi0615/Justick_AI/pull/50) | `228ecab` | Icons at 256 px |
 | [#51](https://github.com/wjyi0615/Justick_AI/pull/51) | `6667823` | Crop registry `rebuild/crops.py`; the site builds its lists from `/api/catalog` (outputs and screenshots identical to main) |
-| this PR | | 대파·양배추·상추 (특) and 풋고추 (상·특) trained and shown; near closures judged over all ten crops |
+| [#52](https://github.com/wjyi0615/Justick_AI/pull/52) | | 대파·양배추·상추 (특) and 풋고추 (상·특) trained and shown; near closures judged over all ten crops |
 
 Latest verified deploy: [run 49577928018](https://github.com/wjyi0615/Justick_AI/actions/runs/49577928018) at `5af49da` (scheduled; data through 2026-12-15, 54 crop-days fetched including the refetched week), site https://wjyi0615.github.io/Justick_AI/
 
