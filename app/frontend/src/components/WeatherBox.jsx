@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faBolt, faCloud, faCloudRain, faCloudSun, faSmog, faSnowflake, faSun } from '@fortawesome/free-solid-svg-icons';
 import { GARAK, currentWeather } from '../lib/weather';
-import { WeatherTopBox } from './MainPage.styles';
 
 const icons = {
   sun: [faSun, '#f5a524'], 'cloud-sun': [faCloudSun, '#f5a524'], cloud: [faCloud, '#a0aec0'],
@@ -21,7 +20,7 @@ export default function WeatherBox() {
   const { data } = state;
   const [icon, color] = icons[data?.kind || 'cloud'];
   const value = (number, unit) => (data ? `${Math.round(number * 10) / 10}${unit}` : '—');
-  return <WeatherTopBox as="section" aria-label="날씨 정보">
+  return <section className="side-box weather-box" aria-label="날씨 정보">
     <FontAwesomeIcon icon={icon} size="4x" style={{ color }} className="weather-icon" />
     <div className="weather-text">
       <strong>날씨 정보{data ? ` · ${data.label}` : ''}</strong>
@@ -34,5 +33,5 @@ export default function WeatherBox() {
         {data && <>{data.time.slice(11, 16)} 기준 · <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a></>}
       </small>
     </div>
-  </WeatherTopBox>;
+  </section>;
 }

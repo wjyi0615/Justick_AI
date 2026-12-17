@@ -5,7 +5,7 @@ The UI is adapted from the team's [Cha-nu/Justick_front](https://github.com/Cha-
 ## Preserved appearance
 
 - Original NotoSansKR Medium font, logo, six produce images and auction image. Font copyright and SIL OFL 1.1 are included in `app/frontend/public/fonts/OFL.txt`.
-- Original styled-components rules for the centered introduction/search, 100px produce icons, two-row horizontally scrolling 192×150px price cards, gray market container and two 232px side panels.
+- Original layout rules (first written as styled-components, now plain CSS beside each component: `MainPage.css`, `PriceCard.css`, `DetailPage.css`, `NavigationBar.css`; Bootstrap, react-bootstrap and styled-components were removed in 2026-12) for the centered introduction/search, 100px produce icons, two-row horizontally scrolling 192×150px price cards, gray market container and two 232px side panels.
 - Original detail layout: three 220×280px cards, blue selected border, daily/weekly/monthly buttons, 250px Recharts graph with blue observations and orange predictions.
 - Original detail URLs, including `/detail/sweetPotato/high`. Components, API helpers and produce metadata are separated into `components/`, `lib/` and `data/`.
 

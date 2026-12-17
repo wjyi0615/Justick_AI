@@ -1,41 +1,27 @@
-/* src/components/NavigationBar.css */
 .navbar-large {
-  height: var(--navbar-height);
-  padding-top: 0;
-  padding-bottom: 0;
-  font-size: 1rem;
-  background-color: rgba(255, 255, 255, 0.96) !important;
-  border-bottom: 1px solid #eee;
-  backdrop-filter: blur(6px);
+  position: fixed; top: 0; right: 0; left: 0; z-index: 1030;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  height: var(--navbar-height); padding: 0 .75rem; font-size: 1rem;
+  background-color: white; border-bottom: 1px solid #eee; backdrop-filter: blur(6px);
 }
-
-.navbar-logo {
-  display: block;
-  height: 40px;
-  width: auto;
+.navbar-brand { padding: .3125rem 0; margin-right: 1rem; }
+.navbar-logo { display: block; height: 40px; width: auto; }
+.navbar-toggle { display: none; padding: .25rem .75rem; line-height: 1; background: transparent; border: 1px solid rgba(0, 0, 0, .15); border-radius: .375rem; }
+.navbar-search { display: flex; justify-content: flex-end; flex-grow: 1; }
+.nav-search-row { display: flex; }
+.nav-search-input {
+  display: block; width: 100%; margin-right: .5rem; padding: .375rem .75rem; font-size: 1rem; line-height: 1.5; color: #212529;
+  background: white; border: 1px solid #dee2e6; border-radius: .375rem;
 }
-
-.navbar-shrink {
-  transition: all 0.3s ease;
-  padding-top: 20px;
-  padding-bottom: 20px;
-  font-size: 1.2rem;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-  border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+.nav-search-input:focus { border-color: #28a745; box-shadow: 0 0 0 .2rem rgba(40, 167, 69, .25); outline: 0; }
+.nav-search-button {
+  padding: .375rem .75rem; font-size: 1rem; line-height: 1.5; color: #2DB400; background: transparent;
+  border: 1px solid #2DB400; border-radius: .375rem; transition: background-color .15s, color .15s;
 }
-
-.navbar-brand-custom {
-  transition: all 0.3s ease;
-  font-weight: bold;
-}
-
-.custom-button {
-  color: #2DB400;
-  border-color: #2DB400;
-}
-
-.custom-success:focus {
-  border-color: #28a745;
-  /* Bootstrap success 색상 */
-  box-shadow: 0 0 0 0.2rem rgba(40, 167, 69, 0.25);
+.nav-search-button:hover { color: white; background-color: #2DB400; }
+@media (max-width: 991.98px) {
+  .navbar-toggle { display: block; }
+  .navbar-search { display: none; flex-basis: 100%; background: white; border-bottom: 1px solid #eee; margin: 0 -.75rem; padding: 0 .75rem; }
+  .navbar-search.open { display: flex; }
+  .navbar-search .nav-search { width: 100%; }
 }

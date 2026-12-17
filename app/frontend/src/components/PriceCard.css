@@ -1,0 +1,19 @@
+.price-card {
+  display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-start; gap: 10px;
+  color: inherit; text-decoration: none; padding: 16px; position: relative; border-radius: 16px;
+  min-width: 0; min-height: 0; border: 1px solid #ccc; transition: box-shadow 0.3s; background-color: white; cursor: pointer;
+}
+.price-card:hover { box-shadow: 0 6px 12px rgba(0, 0, 0, 0.1); }
+.price-card .item-info { display: flex; flex-direction: column; gap: 10px; }
+.price-card .item-name { font-size: 18px; font-weight: 600; }
+.price-card .item-unit { font-size: 14px; color: #666; font-weight: 400; margin-left: 4px; }
+.price-card .item-price { font-size: 20px; white-space: nowrap; font-weight: bold; color: black; }
+.price-card .price-diff { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.price-card .diff-label { font-size: 13px; color: #444; }
+.price-card .diff-value { font-size: 14px; font-weight: bold; }
+@media (max-width: 600px) {
+  .price-card { padding: 12px; }
+  .price-card .item-price { font-size: 18px; }
+  /* A narrow card wraps the forecast's "(12/15 대비 +29.5%)" instead of cutting it off. */
+  .price-card .card-forecast .nowrap + .nowrap { white-space: normal; }
+}
