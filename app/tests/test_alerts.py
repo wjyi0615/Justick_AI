@@ -32,16 +32,18 @@ def test_only_what_was_checked_is_reported():
     assert not evaluate(outcomes={"train": "skipped", "deploy": "cancelled"})["pipeline-failed"].active
 
 
-def test_a_fetch_failure_alerts_only_when_the_next_run_fails_too(tmp_path):
+def test_a_fetch_failure_alerts_only_after_both_retries_fail_too(tmp_path):
     status = tmp_path / "ingest-status.json"
     record_ingest(status, "success", "2026-12-16T01:00:00+00:00")
     once = record_ingest(status, "failure", "2026-12-16T13:00:00+00:00")
-    alerts = evaluate(outcomes={"ingest": "failure", "train": "success", "deploy": "success"}, ingest=once)
-    # The run trained and deployed on stored data, so one failed fetch is not a failed run.
+    alerts = evaluate(outcomes={"ingest": "failure", "train": "skipped", "deploy": "skipped"}, ingest=once)
+    # The failed attempt hands over to a retry on a new runner, so it is not a failed run.
     assert not alerts["pipeline-failed"].active and not alerts["ingest-failed"].active
-    twice = record_ingest(status, "failure", "2026-12-17T01:00:00+00:00")
-    alert = evaluate(ingest=twice)["ingest-failed"]
-    assert alert.active and "2번 연속" in alert.body and "2026-12-16T01:00:00+00:00" in alert.body
+    twice = record_ingest(status, "failure", "2026-12-16T13:20:00+00:00")
+    assert not evaluate(ingest=twice)["ingest-failed"].active
+    three = record_ingest(status, "failure", "2026-12-16T13:40:00+00:00")
+    alert = evaluate(ingest=three)["ingest-failed"]
+    assert alert.active and "3번 연속" in alert.body and "2026-12-16T01:00:00+00:00" in alert.body
     assert record_ingest(status, "success", "2026-12-17T03:00:00+00:00")["consecutive_failures"] == 0
     assert not evaluate(ingest=json.loads(status.read_text()))["ingest-failed"].active
 

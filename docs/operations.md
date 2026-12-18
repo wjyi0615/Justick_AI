@@ -28,7 +28,7 @@ python -m app.backend.batch --source-dir app-state/market \
 
 ## 매일 자동 갱신
 
-워크플로는 품목마다 저장된 마지막 날짜의 1주일 전부터 어제까지 받아 `market-data` 브랜치에 쌓고(없으면 2018-01-01부터), 학습·승격 후 프론트를 정적 사이트로 빌드합니다. 사이트는 FastAPI 응답을 그대로 JSON으로 내보낸 파일을 읽으므로([`export_static.py`](../app/backend/export_static.py)) API와 사이트의 응답 형식이 같습니다. 요청마다 최대 약 10분(30초·1·2·4분 간격) 재시도합니다. 그래도 실패하거나 호출 한도에 걸리면 받은 데이터만 저장하고 저장된 데이터로 학습·배포를 계속합니다. 수집이 2번 연속 실패하면 알림 이슈를 엽니다.
+워크플로는 품목마다 저장된 마지막 날짜의 1주일 전부터 어제까지 받아 `market-data` 브랜치에 쌓고(없으면 2018-01-01부터), 학습·승격 후 프론트를 정적 사이트로 빌드합니다. 사이트는 FastAPI 응답을 그대로 JSON으로 내보낸 파일을 읽으므로([`export_static.py`](../app/backend/export_static.py)) API와 사이트의 응답 형식이 같습니다. 수집 전에 10초 동안 공공 API 서버 연결을 확인하고 러너 IP와 위치를 로그에 남깁니다. 일부 러너는 IP 때문에 아예 연결되지 않으므로([결정 0005](decisions/0005-blocked-runners.md)), 연결이 안 되거나 수집이 실패하면 학습 없이 끝내고 새 러너에서 워크플로를 다시 실행합니다(최대 2번). 마지막 시도까지 실패하면 저장된 데이터로 학습·배포를 계속하고, 3번 연속 실패하면 알림 이슈를 엽니다. 요청 하나는 20초·40초 간격으로 3번까지 시도합니다.
 
 처음 한 번 필요한 설정: Settings → Secrets and variables → Actions에 `DATA_GO_KR_KEY` 등록, Settings → Pages → Source를 **GitHub Actions**로 설정. 수동 실행(Run workflow)에서는 기간과 `publish` 여부를 지정할 수 있습니다.
 
@@ -100,5 +100,6 @@ React + Vite UI는 원래 팀 [Justick_front](https://github.com/Cha-nu/Justick_
 | 정산 정정 거래 때문에 평균가가 음수 (감자 상 2021-04-03 등) | 금액·물량 0 이하 거래 제외 ([#13](https://github.com/wjyi0615/Justick_AI/pull/13)) |
 | 매일 새로 학습한 모델을 무조건 게시 | 승격 게이트와 MLflow 레지스트리 ([#18](https://github.com/wjyi0615/Justick_AI/pull/18), [#19](https://github.com/wjyi0615/Justick_AI/pull/19)), 최근 60일 거부권 ([#40](https://github.com/wjyi0615/Justick_AI/pull/40)) |
 | 시장이 거의 쉰 날의 몇 건짜리 가격에서 예측이 출발 | 거의 쉰 날을 학습·예측에서 제외 ([#45](https://github.com/wjyi0615/Justick_AI/pull/45)) |
-| GitHub 예약 실행 누락, 공공 API 연결이 몇 분씩 끊김 | 하루 두 번 실행, 요청당 10분 재시도, 2번 연속 실패할 때만 알림 ([#15](https://github.com/wjyi0615/Justick_AI/pull/15), [#56](https://github.com/wjyi0615/Justick_AI/pull/56), [#60](https://github.com/wjyi0615/Justick_AI/pull/60)) |
+| GitHub 예약 실행 누락 | 하루 두 번 실행 ([#15](https://github.com/wjyi0615/Justick_AI/pull/15)) |
+| 공공 API 연결 실패: 일부 러너 IP가 아예 막힘(러너 24대 실험에서 4대) | 10초 연결 확인 후 새 러너에서 다시 실행(최대 2번), 3번 연속 실패할 때만 알림 ([#56](https://github.com/wjyi0615/Justick_AI/pull/56), [결정 0005](decisions/0005-blocked-runners.md)) |
 | 작물 정보가 4곳에 중복, 작물 추가가 어려움 | 작물 표 하나로 정리 후 4개 품목 추가, 정리 전후 결과 동일 확인 ([#51](https://github.com/wjyi0615/Justick_AI/pull/51), [#52](https://github.com/wjyi0615/Justick_AI/pull/52)) |

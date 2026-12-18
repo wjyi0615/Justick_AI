@@ -18,7 +18,7 @@ import httpx
 LABEL = "alert"
 STALE_DAYS = 2          # trading days the newest stored day may lag before the data counts as delayed
 MISSED_HOURS = 36       # hours without a successful daily run
-INGEST_FAILURES = 2     # katSale fetches failed in a row; one failure is usually a brief outage
+INGEST_FAILURES = 3     # failed fetches in a row; a run plus its two retries on new runners
 
 
 @dataclass(frozen=True)

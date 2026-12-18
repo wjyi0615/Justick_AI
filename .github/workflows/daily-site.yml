@@ -15,6 +15,9 @@ on:
         description: 'Train and deploy the site after fetching'
         type: boolean
         default: true
+      retry:
+        description: 'Fetch retries already made on other runners (set by the workflow)'
+        default: '0'
 permissions:
   contents: write
   pages: write
@@ -65,6 +68,16 @@ jobs:
           START: ${{ inputs.start }}
           END: ${{ inputs.end }}
         run: |
+          # Some hosted runners never reach apis.data.go.kr (2026-12-18 probe: 4 of 24, every
+          # attempt). Check in 10 s instead of retrying for minutes; the retry job asks for a new runner.
+          ip=$(curl -s --max-time 10 https://checkip.amazonaws.com || echo unknown)
+          location=$(curl -s --max-time 3 -H Metadata:true \
+            "http://169.254.169.254/metadata/instance/compute/location?api-version=2021-02-01&format=text" || true)
+          echo "runner ip=$ip location=${location:-unknown}"
+          if ! curl -s -o /dev/null --connect-timeout 10 https://apis.data.go.kr/; then
+            echo "::warning::Runner $ip (${location:-unknown}) cannot reach apis.data.go.kr"
+            exit 1
+          fi
           args=()
           if [ -n "$START" ]; then args+=(--start "$START"); fi
           if [ -n "$END" ]; then args+=(--end "$END"); fi
@@ -85,7 +98,10 @@ jobs:
           .github/scripts/data-branch.sh save market "data: Garak settlements fetched $(date +%F)"
       - name: Train and publish
         id: train
-        if: ${{ github.event_name == 'schedule' || inputs.publish }}
+        # After a failed fetch, train only on the last attempt; earlier ones hand over to the retry job.
+        if: >-
+          ${{ (github.event_name == 'schedule' || inputs.publish)
+          && (steps.ingest.outcome == 'success' || fromJSON(inputs.retry || '0') >= 2) }}
         run: |
           JUSTICK_STATE=state python -m app.backend.batch --source-dir market \
             --model hist-gradient-boosting --model xgboost --model dlinear \
@@ -109,11 +125,11 @@ jobs:
         run: |
           .github/scripts/data-branch.sh save forecastlog "log: forecasts $(date +%F) ($GITHUB_RUN_ID)"
       - uses: actions/setup-node@v4
-        if: ${{ github.event_name == 'schedule' || inputs.publish }}
+        if: ${{ steps.train.outcome == 'success' }}
         with:
           node-version: '22'
       - name: Build static site
-        if: ${{ github.event_name == 'schedule' || inputs.publish }}
+        if: ${{ steps.train.outcome == 'success' }}
         working-directory: app/frontend
         env:
           VITE_STATIC: '1'
@@ -123,10 +139,10 @@ jobs:
           npx vite build --base="/${{ github.event.repository.name }}/"
           cp dist/index.html dist/404.html
       - name: Export API responses
-        if: ${{ github.event_name == 'schedule' || inputs.publish }}
+        if: ${{ steps.train.outcome == 'success' }}
         run: python -m app.backend.export_static --db state/justick.db --out app/frontend/dist
       - uses: actions/upload-pages-artifact@v3
-        if: ${{ github.event_name == 'schedule' || inputs.publish }}
+        if: ${{ steps.train.outcome == 'success' }}
         with:
           path: app/frontend/dist
       - name: Keep data quality for alerts
@@ -136,9 +152,28 @@ jobs:
           name: quality
           path: state/quality.json
           retention-days: 7
+  retry:
+    needs: build
+    if: ${{ needs.build.outputs.ingest == 'failure' && fromJSON(inputs.retry || '0') < 2 }}
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+    steps:
+      - name: Run again on a new runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RETRY: ${{ inputs.retry || '0' }}
+          PUBLISH: ${{ github.event_name == 'schedule' || inputs.publish }}
+          START: ${{ inputs.start }}
+          END: ${{ inputs.end }}
+        run: |
+          args=(-f retry=$((RETRY + 1)) -f publish="$PUBLISH")
+          if [ -n "$START" ]; then args+=(-f start="$START"); fi
+          if [ -n "$END" ]; then args+=(-f end="$END"); fi
+          gh workflow run daily-site.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" "${args[@]}"
   deploy:
     needs: build
-    if: ${{ github.event_name == 'schedule' || inputs.publish }}
+    if: ${{ needs.build.outputs.train == 'success' }}
     runs-on: ubuntu-24.04
     environment:
       name: github-pages
