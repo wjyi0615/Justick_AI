@@ -56,7 +56,7 @@
 | --- | --- |
 | 정산 정정 거래 때문에 평균가가 음수로 계산됨 | 금액·물량이 0 이하인 거래를 빼고 해당 날짜를 다시 수집 ([#13](https://github.com/wjyi0615/Justick_AI/pull/13)) |
 | 시장이 거의 쉰 날의 가격에서 출발한 예측 오차가 61% (평소 20%) | 그런 날을 자동으로 찾아 학습·예측에서 제외 ([#45](https://github.com/wjyi0615/Justick_AI/pull/45)) |
-| 공공 API 연결이 몇 분씩 끊겨 수집 실패 | 요청당 10분 재시도, 2번 연속 실패할 때만 알림, 실패해도 저장된 데이터로 배포 ([#56](https://github.com/wjyi0615/Justick_AI/pull/56), [#60](https://github.com/wjyi0615/Justick_AI/pull/60)) |
+| 공공 API 수집이 자주 실패: 일부 GitHub 러너의 IP가 아예 막힘 | 러너 24대로 원인 확인, 10초 연결 확인 후 새 러너에서 다시 실행, 끝까지 실패해도 저장된 데이터로 배포 ([결정 0005](docs/decisions/0005-blocked-runners.md)) |
 
 나머지는 [운영 상세](docs/operations.md#운영하며-해결한-문제)에 있습니다.
 
