@@ -28,8 +28,12 @@ whole every run.
 - `mlflow.db` lives at `s3://justick-mlflow-<account>-ap-southeast-2/mlflow/mlflow.db`
   (`infra/mlflow-store.yaml`, CloudFormation). Public access blocked, SSE, TLS only,
   versioning on, replaced versions expire after 30 days.
-- Before each upload, `app/ops/mlflow_retention.py` deletes child runs older than 7 days that no
-  model version points to, and vacuums. Batch parent runs and every champion run stay.
+- Before each upload, `app/ops/mlflow_archive.py` moves child runs older than 7 days that no
+  model version points to into a gzipped MLflow database, uploaded once as
+  `mlflow/archive/YYYY-MM/DD-<run>-<attempt>.db.gz` and never replaced. Rows are counted on both
+  sides before they leave the tracking database. Batch parent runs and every champion run stay
+  in the daily file. Nothing is deleted: the first design deleted these runs, but they are the
+  record of why one model beat another, and archiving costs about 30 MB a month (estimate).
 - The workflow pulls the file at the start and pushes it after training. A missing object seeds
   once from `mlflow-data`; any other error fails the run, so an empty store never starts
   silently. Upload is refused unless `PRAGMA integrity_check` returns `ok`.
