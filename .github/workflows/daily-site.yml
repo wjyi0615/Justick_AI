@@ -101,7 +101,8 @@ jobs:
         env:
           MLFLOW_BUCKET: ${{ vars.MLFLOW_BUCKET }}
         run: |
-          python -m app.ops.mlflow_retention --db mlflow/mlflow.db --keep-days 7
+          python -m app.ops.mlflow_archive move --db mlflow/mlflow.db --out mlflow/archive.db.gz --keep-days 7 \
+            || { rm -f mlflow/archive.db.gz; echo "::warning::MLflow archive failed; old runs stay in mlflow.db"; }
           .github/scripts/mlflow-store.sh push mlflow
       - name: Save forecast log
         if: ${{ steps.train.outcome == 'success' }}

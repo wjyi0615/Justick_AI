@@ -43,11 +43,16 @@ S3 버킷(`s3://<MLFLOW_BUCKET>/mlflow/mlflow.db`)의 SQLite 파일 하나에 �
 - 레지스트리 `justick-{품목}-{등급}-h{1-7|14|28}`: 묶음마다 `champion` 별칭, 버전 태그에 선택 이유·이전 champion·후보 점수·학습 데이터 커밋. 예측 단위를 바꾸기 전의 `justick-{품목}-{등급}`, `-h1`, `-h7`은 이력으로 남겨 두고 더 이상 갱신하지 않습니다.
 
 - 저장소: [`infra/mlflow-store.yaml`](../infra/mlflow-store.yaml)(CloudFormation, 시드니 리전). 공개 차단, 암호화, HTTPS 전용, 버전 관리(교체된 버전은 30일 뒤 삭제). 접근은 IAM 사용자 하나이고 권한은 이 버킷의 `mlflow/` 읽기·덮어쓰기뿐입니다(삭제 권한 없음). 키는 저장소 Secret `MLFLOW_AWS_ACCESS_KEY_ID`·`MLFLOW_AWS_SECRET_ACCESS_KEY`, 버킷과 리전은 Variable `MLFLOW_BUCKET`·`MLFLOW_REGION`. OIDC 대신 키를 쓰는 이유와 교체 방법은 [결정 0004](decisions/0004-mlflow-store-s3.md).
-- 보관 정책([`mlflow_retention.py`](../app/ops/mlflow_retention.py)): 배치 run 전부, 모델 버전이 가리키는 run, 최근 7일 run은 남기고 나머지 후보 run은 지운 뒤 파일을 압축합니다. 실행마다 약 2.6MB씩 늘던 파일을 일정 크기로 묶어 둡니다.
+- 보관([`mlflow_archive.py`](../app/ops/mlflow_archive.py)): 배치 run 전부, 모델 버전이 가리키는 run, 최근 7일 run은 매일 쓰는 파일에 남깁니다. 7일 지난 후보 run은 지우지 않고 압축 보관 파일(`mlflow/archive/YYYY-MM/DD-<실행번호>-<시도>.db.gz`)로 옮깁니다. 보관 파일은 한 번 쓰면 바뀌지 않고, 행 수를 맞춰 본 뒤에만 원본에서 뺍니다. 매일 주고받는 파일은 일정 크기로 유지됩니다.
 
 ```bash
-aws s3 cp s3://<MLFLOW_BUCKET>/mlflow/mlflow.db mlflow.db   # 버킷 읽기 권한이 있는 계정으로
+aws s3 cp s3://<MLFLOW_BUCKET>/mlflow/mlflow.db mlflow.db   # 버킷 읽기 권한이 있는 계정으로(또는 S3 콘솔에서 다운로드)
 mlflow ui --backend-store-uri sqlite:///mlflow.db
+
+# 지난 후보 run: 보고 싶은 기간의 보관 파일을 받아 하나로 합칩니다.
+aws s3 cp --recursive s3://<MLFLOW_BUCKET>/mlflow/archive/2026-12/ archive/
+python -m app.ops.mlflow_archive merge --out archive.db archive/*.db.gz
+mlflow ui --backend-store-uri sqlite:///archive.db
 ```
 
 ```python
