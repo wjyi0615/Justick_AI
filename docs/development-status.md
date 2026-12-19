@@ -88,7 +88,7 @@ Same merge rule as above (squash, pinned to the PR head, all checks passed).
 | [#63](https://github.com/wjyi0615/Justick_AI/pull/63) | `ea2821c` | README rewritten for 10 crops; operations detail moved to `docs/operations.md`, the 2025 original to `docs/capstone-2025.md` |
 | [#66](https://github.com/wjyi0615/Justick_AI/pull/66) | `b0b8943` | MLflow store moved from the `mlflow-data` branch to S3 (`infra/mlflow-store.yaml`, Sydney, scoped IAM user key; [decision 0004](decisions/0004-mlflow-store-s3.md)) with 7-day candidate-run retention. Credentials and the one-time seed from `mlflow-data` verified in [run 50093628579](https://github.com/wjyi0615/Justick_AI/actions/runs/50093628579) (publish off); first upload comes with the next training run |
 | [#68](https://github.com/wjyi0615/Justick_AI/pull/68) | `4cd6c5a` | Old candidate runs are archived to `mlflow/archive/` in S3 instead of deleted; first S3 upload verified in [run 50196465009](https://github.com/wjyi0615/Justick_AI/actions/runs/50196465009) (34.4 MB) |
-| [#69](https://github.com/wjyi0615/Justick_AI/pull/69) | | Fetch checks reachability first and retries on a new runner (some runner IPs never reach katSale; [decision 0005](decisions/0005-blocked-runners.md)) |
+| [#69](https://github.com/wjyi0615/Justick_AI/pull/69) | `119d35d` | Fetch checks reachability first and retries on a new runner (some runner IPs never reach katSale; [decision 0005](decisions/0005-blocked-runners.md)) |
 
 Latest verified deploy: [run 49577928018](https://github.com/wjyi0615/Justick_AI/actions/runs/49577928018) at `5af49da` (scheduled; data through 2026-12-15, 54 crop-days fetched including the refetched week), site https://wjyi0615.github.io/Justick_AI/
 
@@ -107,7 +107,8 @@ Latest verified deploy: [run 49577928018](https://github.com/wjyi0615/Justick_AI
 
 - Alerts: the first scheduled run ([49577928018](https://github.com/wjyi0615/Justick_AI/actions/runs/49577928018)) and a manual watchdog ([49580740514](https://github.com/wjyi0615/Justick_AI/actions/runs/49580740514)) ran with every alert quiet; no issue opened yet.
 - Near-closure days left out of training and forecasts: in progress ([decision 0003](decisions/0003-near-closure-days.md)).
-- Later: live-performance alert and automatic demotion once enough live forecasts mature.
+- Later: automatic hold when live error stays above persistence, once enough live forecasts mature (see roadmap).
+- katSale returned `504 SERVICETIMEOUT_ERROR` for every settlement query from 2026-12-18 ~19:00 KST (probe on 2026-12-19: gateway answers, provider does not); runs keep deploying on stored data and #70 is open.
 - Scheduled runs often start hours late; manual dispatch is still used.
 - MLflow store in S3 since #66: check the first upload and file size after the next training run; delete the `mlflow-data` branch only after the S3 store has run for a while (needs owner approval). Rotate the S3 key by 2027-03-18.
 

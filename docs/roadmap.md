@@ -10,6 +10,8 @@ Goal: reconstruct the 2025 service and improve the ML development/operations wor
 | 4 | Final verification and publication | README with architecture, numbers and operating fixes; status kept per merge |
 | Future | AI agent / MCP / LLM analysis | Excluded from current scope |
 
-Next candidates: alerts on failed runs and stale data; alerts or automatic demotion when live error stays above persistence.
+Done since: alerts on failed runs, failed fetches and stale data (#42, #56, #69); MLflow store in S3 with archives (#66, #68).
+
+Next candidate: hold a published block automatically when its live error stays above persistence. `/api/performance` already scores live forecasts against persistence; what is missing is the action. Deferred until the forecast log has enough realized rows to set the threshold from data (live records start 2026-12-14, and katSale was down from 2026-12-18).
 
 Prefer bounded substeps. Do not install infrastructure components solely to match a job posting. No claim that model results improve until measured.
