@@ -1,0 +1,31 @@
+name: Probe katSale response time
+on:
+  push:
+    branches: ['probe/**']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Time katSale requests
+        env:
+          KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: |
+          base=https://apis.data.go.kr/B552845/katSale/trades
+          q() {  # $1 label, $2 numOfRows, $3 day
+            curl -s -o body.json --max-time 180 -G "$base" \
+              --data-urlencode "serviceKey=$KEY" --data-urlencode returnType=json \
+              --data-urlencode pageNo=1 --data-urlencode "numOfRows=$2" \
+              --data-urlencode "cond[whsl_mrkt_cd::EQ]=110001" --data-urlencode "cond[trd_clcln_ymd::EQ]=$3" \
+              --data-urlencode "cond[gds_lclsf_cd::EQ]=10" --data-urlencode "cond[gds_mclsf_cd::EQ]=01" \
+              -w "$1 rows=$2 day=$3 http=%{http_code} connect=%{time_connect}s first_byte=%{time_starttransfer}s total=%{time_total}s\n" || echo "$1 curl exit $?"
+            head -c 300 body.json | sed "s/$KEY/KEY/g" | tr -d '\n'; echo
+          }
+          echo "runner $(curl -s https://checkip.amazonaws.com)"
+          q no-key-check 1 2026-12-10 >/dev/null; true
+          q small 10 2026-12-12
+          q full 1000 2026-12-12
+          q recent 1000 2026-12-17
+          q today 10 2026-12-19
+          curl -s -o /dev/null -w "no-key http=%{http_code} total=%{time_total}s\n" --max-time 60 "$base?pageNo=1&numOfRows=1"
