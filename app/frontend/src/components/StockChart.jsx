@@ -87,7 +87,7 @@ export default function StockChart({ history, forecast, period, range }) {
       price = chart.addSeries(AreaSeries, { lineColor: PRICE, topColor: 'rgba(37,99,235,.18)', bottomColor: 'rgba(37,99,235,0)', lineWidth: 2, priceLineVisible: false });
       // The time axis spaces bars by index, not by date. Empty slots for the
       // trading days up to the last forecast keep 28 days ahead looking 28 days away.
-      price.setData([...daily.map(({ time, value }) => ({ time, value })), ...futureDays(last.time, plan.end)]);
+      price.setData([...daily.map(({ time, value }) => ({ time, value })), ...futureDays(last.time, plan.end && addDays(plan.end, 5))]);
       // Dashed path through the forecasts plus a faint ±MAE fan around it, one per run of
       // published blocks. Values between forecast dates are not forecasts; the note says so.
       for (const run of plan.runs) {
@@ -121,7 +121,8 @@ export default function StockChart({ history, forecast, period, range }) {
 
     const end = period === 'daily' ? (plan.end || last.time) : !points.length ? bars.at(-1).time : bucketStart(points.at(-1).date, period);
     const days = RANGES[range][1];
-    if (days) chart.timeScale().setVisibleRange({ from: addDays(last.time, -days), to: end });
+    // A few blank days after the last forecast keep its point clear of the price axis.
+    if (days) chart.timeScale().setVisibleRange({ from: addDays(last.time, -days), to: period === 'daily' ? addDays(end, 5) : end });
     else chart.timeScale().fitContent();
 
     const lookup = new Map(period === 'daily' ? daily.map(row => [row.time, row]) : bars.map(bar => [bar.time, bar]));
@@ -164,10 +165,12 @@ export default function StockChart({ history, forecast, period, range }) {
     </div>}
     <div className="stock-canvas-wrap">
       <div ref={box} className="stock-canvas" role="figure" aria-label={`가격 차트 (${period === 'daily' ? '일별 평균가' : period === 'weekly' ? '주봉' : '월봉'}), 아래는 반입량`} />
-      {bands.map((band, i) => <div key={band.label} className="withheld-band" style={{ left: band.left, width: band.width }} aria-hidden="true">
-        {/* Narrow bands (phones) have no room for a label each: one label on the first, the notice above lists the periods. */}
-        {!bands.some(b => b.width < 56) ? <span>{blockLabel(band.label)}<br />보류</span> : i === 0 && <span>예측<br />보류</span>}
-      </div>)}
+      {/* Narrow bands (phones) have no room for a line and a label each: they merge into one
+          from the first start line, with one label; the notice above lists the periods. */}
+      {(bands.some(b => b.width < 56) ? [{ label: 'all', left: bands[0].left, width: bands.at(-1).left + bands.at(-1).width - bands[0].left }] : bands)
+        .map(band => <div key={band.label} className="withheld-band" style={{ left: band.left, width: band.width }} aria-hidden="true">
+          <span>{band.label === 'all' ? '예측' : blockLabel(band.label)}<br />보류</span>
+        </div>)}
     </div>
     <p className="chart-note">
       {period === 'daily'
