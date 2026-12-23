@@ -50,7 +50,16 @@ input:focus-visible { outline: 2px solid #2db400; outline-offset: 3px; }
 .stock-canvas { width: 100%; height: 380px; }
 .stock-legend { min-height: 24px; font-size: 13px; color: #444; margin: 0 4px 6px; font-variant-numeric: tabular-nums; }
 .stock-legend .card-thin { margin-left: 6px; }
-.stock-withheld { display: inline-block; margin: 0 4px 6px; font-size: 12px; color: #666; background: #f5f5f5; border-radius: 6px; padding: 2px 8px; }
+.stock-withheld { margin: 0 4px 8px; font-size: 13px; color: #92400e; background: #fffbeb; border: 1px solid #fcd34d; border-radius: 8px; padding: 8px 12px; }
+.stock-withheld strong { color: #78350f; }
+.stock-withheld ul { margin: 4px 0 0; padding-left: 18px; color: #57534e; }
+.stock-withheld li b { color: #44403c; margin-right: 4px; }
+/* Over the price pane only: the intake pane (80 px) and the time axis sit below it. */
+.stock-canvas-wrap { position: relative; }
+.withheld-band { position: absolute; top: 0; bottom: 112px; pointer-events: none; z-index: 2;
+  background: repeating-linear-gradient(135deg, rgba(148,163,184,.16) 0 6px, rgba(148,163,184,.30) 6px 12px);
+  border-left: 1px dashed #94a3b8; border-right: 1px dashed #94a3b8; display: flex; justify-content: center; }
+.withheld-band span { margin-top: 8px; font-size: 12px; font-weight: 600; line-height: 1.3; color: #475569; text-align: center; background: rgba(255,255,255,.85); border-radius: 4px; padding: 2px 6px; height: fit-content; white-space: nowrap; }
 .empty-chart { height: 250px; display: grid; place-items: center; color: #666; }
 .chart-note, .historical-note { font-size: 12px; color: #666; text-align: center; margin: 12px auto; padding: 0 10px; }
 .forecast-reason { max-width: 720px; margin: 28px auto 0; padding: 0 10px; }

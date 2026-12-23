@@ -115,6 +115,9 @@ def verify_browser(browser):
     expect(table.get_by_text("14일 후 예측", exact=True)).to_be_visible()
     expect(table.get_by_text("7일 후 예측", exact=True)).to_have_count(0)
     expect(page.get_by_text("1~7일 예측 보류", exact=False)).to_be_visible()
+    # The withheld block is a gray band over the chart, with the gate's reason above it.
+    expect(page.locator(".withheld-band")).to_have_count(1)
+    expect(page.get_by_role("note").get_by_text("직전 가격보다", exact=False)).to_be_visible()
     reason = page.get_by_role("region", name="예측 근거")
     expect(reason.get_by_role("button", name="14일 후", exact=True)).to_have_attribute("aria-pressed", "true")
     expect(reason.get_by_text("출발점: 2018년~ 평균 예측", exact=False)).to_be_visible()
