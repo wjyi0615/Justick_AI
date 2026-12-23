@@ -1,6 +1,6 @@
 """Draws docs/images/architecture.png (pip install cairocffi; needs the Noto Sans KR font)."""
 import cairocffi as cairo, math
-S=2; W,H=2150,760
+S=2; W,H=2150,770
 surf=cairo.ImageSurface(cairo.FORMAT_ARGB32,W*S,H*S); c=cairo.Context(surf); c.scale(S,S)
 c.set_source_rgb(1,1,1); c.paint()
 F="Noto Sans KR"
@@ -38,12 +38,13 @@ def group(x,y,w,h,title,stroke,fill=None,dash=False,bottom=False):
 GREEN=("#f4faf0","#2DB400"); BLUE=("#eef4ff","#2563eb"); GRAY=("#ffffff","#8a9099"); RED=("#fff1f0","#d4380d")
 # title
 # groups
-group(300,20,1490,360,"GitHub Actions  ·  매일 06:31, 12:31 KST  ·  서버 없음","#b9d9a6",fill="#fbfcf9")
-group(300,500,1490,240,"git 데이터 브랜치  ·  모든 실행이 커밋으로 남음","#9aa0a6",dash=True,bottom=True)
+group(300,20,1490,360,"GitHub Actions  ·  매일 06:31, 12:31 KST  ·  서버 없음","#b9d9a6",fill="#fbfcf9",bottom=True)
+group(300,500,830,250,"git 데이터 브랜치  ·  실행마다 커밋","#9aa0a6",dash=True,bottom=True)
+group(1160,500,630,250,"AWS S3  ·  CloudFormation · 최소 권한 IAM","#e8890c",dash=True,bottom=True)
 Y=120; BH=150
 api=box(20,Y+10,240,130,["공공데이터포털","가락시장 정산 API"],*BLUE)
 ing=box(330,Y,330,BH,["① 수집","10개 품목 · 등급별","최근 7일은 다시 받기"],*GREEN)
-trn=box(710,Y,350,BH,["② 학습 · 평가","HGB · XGBoost · DLinear","walk-forward 5구간"],*GREEN)
+trn=box(710,Y,350,BH,["② 학습 · 평가","HGB · XGBoost · DLinear","30일×4 + 최근 60일 평가"],*GREEN)
 gx,gy,gw,gh=1225,Y+BH/2,300,200
 c.new_path(); c.move_to(gx,gy-gh/2); c.line_to(gx+gw/2,gy); c.line_to(gx,gy+gh/2); c.line_to(gx-gw/2,gy); c.close_path()
 c.set_source_rgb(*rgb("#fff7e6")); c.fill_preserve(); c.set_source_rgb(*rgb("#e8890c")); c.set_line_width(2.4); c.stroke()
@@ -56,14 +57,22 @@ c.select_font_face(F,cairo.FONT_SLANT_NORMAL,cairo.FONT_WEIGHT_BOLD); c.set_font
 c.set_source_rgb(*rgb("#d97706")); c.move_to(1100,Y+BH+44); c.show_text("아니오 → \"예측 보류\"로 게시")
 DY=530; DH=130
 md=box(330,DY,330,DH,["market-data","가격 CSV (2018년~)"],*GRAY)
-ml=box(790,DY,420,DH,["MLflow · AWS S3","실험 기록 · 모델 레지스트리"],*GRAY)
-fl=box(1330,DY,430,DH,["forecast-log","매일의 예측 → 실전 채점"],*GRAY)
+fl=box(730,DY,370,DH,["forecast-log","매일의 예측 → 실전 채점"],*GRAY)
+ml=box(1185,DY,255,DH,["mlflow.db","최근 7일 · 챔피언"],*GRAY)
+ar=box(1535,DY,230,DH,["archive/","지난 후보 run"],*GRAY)
 iss=box(1830,DY,290,DH,["GitHub Issues","실패 · 지연 · 누락 알림"],*RED)
 wd=box(1855,DY+DH+30,240,58,["watchdog · 6시간마다"],"#ffffff","#d4380d",size=20)
 arrow(440,Y+BH,440,DY,dash=True,label="저장",lx=452,ly=455)
 arrow(560,DY,780,Y+BH,dash=True,label="읽기",lx=615,ly=455)
-arrow(900,Y+BH,960,DY,dash=True,label="점수 · 선택 이유",lx=950,ly=455)
-arrow(1590,Y+BH,1550,DY,dash=True,label="예측 기록",lx=1590,ly=455)
+arrow(900,Y+BH,900,DY,dash=True,label="예측 기록",lx=912,ly=455)
+arrow(1040,Y+BH,1270,DY,dash=True,label="점수 · 선택 이유",lx=1150,ly=455)
+arrow(1440,DY+DH/2,1535,DY+DH/2,dash=True)
+c.select_font_face(F); c.set_font_size(19); c.set_source_rgb(*rgb("#555555")); c.move_to(1452,DY+DH/2-14); c.show_text("7일 뒤")
+# retry loop over the fetch box
+c.set_source_rgb(*rgb("#d97706")); c.set_line_width(2.2); c.set_dash([9,7])
+c.move_to(560,Y); c.line_to(560,68); c.line_to(430,68); c.line_to(430,Y-16); c.stroke(); c.set_dash([])
+arrow(430,Y-22,430,Y,color="#d97706")
+c.select_font_face(F); c.set_font_size(20); c.set_source_rgb(*rgb("#d97706")); c.move_to(580,74); c.show_text("연결 안 되면 새 러너로 다시 (최대 2번)")
 c.set_source_rgb(*rgb("#d4380d")); c.set_line_width(2.2); c.set_dash([9,7]); c.move_to(1790,330); c.line_to(1975,330); c.line_to(1975,DY-14); c.stroke(); c.set_dash([])
 arrow(1975,DY-20,1975,DY,color="#d4380d")
 c.select_font_face(F); c.set_font_size(20); c.set_source_rgb(*rgb("#d4380d")); c.move_to(1810,318); c.show_text("실패하면")
