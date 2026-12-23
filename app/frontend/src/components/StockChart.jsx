@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createChart, LineSeries, CandlestickSeries, HistogramSeries, AreaSeries } from 'lightweight-charts';
-import { blockLabel, isThin, number, publishedForecasts, withheldBlocks } from '../lib/api';
+import { blockLabel, blocksInOrder, isThin, number, publishedForecasts, withheldNotes } from '../lib/api';
 import { bucketStart, candles } from '../lib/candles';
 
 const UP = '#dc2626', DOWN = '#2563eb', PRICE = '#2563eb', FORECAST = '#f97316';
@@ -33,6 +33,28 @@ function forecastPoints(forecast) {
   return publishedForecasts(forecast).map(point => ({ ...point, mae: error[point.horizon] }));
 }
 
+// The daily forecast path, split where the gate withheld a block: each run is drawn on its
+// own, and each withheld block becomes a gray band from the end of the block before it
+// (or today) to its last date, so no line crosses a period that has no forecast.
+function forecastPlan(forecast, points, today) {
+  const dates = Object.fromEntries((forecast?.forecasts || []).map(p => [p.horizon, p.date]));
+  const runs = [], bands = [];
+  let run = [today], from = today.time;
+  for (const [label, block] of blocksInOrder(forecast)) {
+    const end = dates[block.horizons.at(-1)] || from;
+    if (block.decision === 'persistence') {
+      if (run.length > 1 || (run.length === 1 && run[0] !== today)) runs.push(run);
+      run = [];
+      bands.push({ label, from, to: end });
+    } else {
+      run.push(...points.filter(p => block.horizons.includes(p.horizon)));
+    }
+    from = end;
+  }
+  if (run.length > 1 || (run.length === 1 && run[0] !== today)) runs.push(run);
+  return { runs, bands, end: Object.values(dates).sort().at(-1) };
+}
+
 export default function StockChart({ history, forecast, period, range }) {
   const box = useRef(null);
   const [hover, setHover] = useState(null);
@@ -40,7 +62,8 @@ export default function StockChart({ history, forecast, period, range }) {
     .filter(row => Number.isFinite(row.value)), [history]);
   const bars = useMemo(() => (period === 'daily' ? null : candles(history, period)), [history, period]);
   const points = forecastPoints(forecast);
-  const withheld = withheldBlocks(forecast).map(blockLabel);
+  const notes = withheldNotes(forecast);
+  const [bands, setBands] = useState([]);
 
   useEffect(() => {
     if (!box.current || daily.length === 0) return undefined;
@@ -55,20 +78,22 @@ export default function StockChart({ history, forecast, period, range }) {
       crosshair: { mode: 0 },
     });
     const last = daily.at(-1);
+    const today = { time: last.time, value: last.value };
+    const plan = forecastPlan(forecast, points, today);
     let price;
     if (period === 'daily') {
       price = chart.addSeries(AreaSeries, { lineColor: PRICE, topColor: 'rgba(37,99,235,.18)', bottomColor: 'rgba(37,99,235,0)', lineWidth: 2, priceLineVisible: false });
       // The time axis spaces bars by index, not by date. Empty slots for the
       // trading days up to the last forecast keep 28 days ahead looking 28 days away.
-      price.setData([...daily.map(({ time, value }) => ({ time, value })), ...futureDays(last.time, points.at(-1)?.date)]);
-      if (points.length) {
-        // Dashed path through the forecasts plus a faint ±MAE fan around it.
-        // Values between forecast dates are not forecasts; the legend says so.
-        const path = [{ time: last.time, value: last.value }, ...points.map(p => ({ time: p.date, value: p.price }))];
-        chart.addSeries(LineSeries, { color: FORECAST, lineWidth: 2, lineStyle: 2, pointMarkersVisible: true, pointMarkersRadius: 4, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }).setData(path);
+      price.setData([...daily.map(({ time, value }) => ({ time, value })), ...futureDays(last.time, plan.end)]);
+      // Dashed path through the forecasts plus a faint ±MAE fan around it, one per run of
+      // published blocks. Values between forecast dates are not forecasts; the note says so.
+      for (const run of plan.runs) {
+        const at = p => (p === today ? today : { time: p.date, value: p.price });
+        chart.addSeries(LineSeries, { color: FORECAST, lineWidth: 2, lineStyle: 2, pointMarkersVisible: true, pointMarkersRadius: 4, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }).setData(run.map(at));
         for (const sign of [1, -1]) {
-          const fan = [{ time: last.time, value: last.value }, ...points.filter(p => Number.isFinite(p.mae)).map(p => ({ time: p.date, value: p.price + sign * p.mae }))];
-          chart.addSeries(LineSeries, { color: 'rgba(249,115,22,.45)', lineWidth: 1, lineStyle: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }).setData(fan);
+          const fan = run.filter(p => p === today || Number.isFinite(p.mae)).map(p => (p === today ? today : { time: p.date, value: p.price + sign * p.mae }));
+          if (fan.length > 1) chart.addSeries(LineSeries, { color: 'rgba(249,115,22,.45)', lineWidth: 1, lineStyle: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }).setData(fan);
         }
       }
     } else {
@@ -92,13 +117,24 @@ export default function StockChart({ history, forecast, period, range }) {
       : bars.map(bar => ({ time: bar.time, value: bar.intake, color: bar.close >= bar.open ? 'rgba(220,38,38,.35)' : 'rgba(37,99,235,.35)' })));
     chart.panes()[1]?.setHeight(80);
 
-    const end = !points.length ? (bars?.at(-1).time || last.time) : period === 'daily' ? points.at(-1).date : bucketStart(points.at(-1).date, period);
+    const end = period === 'daily' ? (plan.end || last.time) : !points.length ? bars.at(-1).time : bucketStart(points.at(-1).date, period);
     const days = RANGES[range][1];
     if (days) chart.timeScale().setVisibleRange({ from: addDays(last.time, -days), to: end });
     else chart.timeScale().fitContent();
 
     const lookup = new Map(period === 'daily' ? daily.map(row => [row.time, row]) : bars.map(bar => [bar.time, bar]));
     const forecastAt = new Map(points.map(p => [period === 'daily' ? p.date : bucketStart(p.date, period), p]));
+    // Withheld bands sit over the canvas as HTML, placed from the time scale on every pan or resize.
+    const place = () => {
+      const x = time => chart.timeScale().timeToCoordinate(time);
+      setBands(period !== 'daily' ? [] : plan.bands.map(band => {
+        const left = x(band.from), right = x(band.to);
+        return left == null || right == null ? null : { label: band.label, left, width: Math.max(right - left, 18) };
+      }).filter(Boolean));
+    };
+    chart.timeScale().subscribeVisibleLogicalRangeChange(place);
+    chart.timeScale().subscribeSizeChange(place);
+    place();
     chart.subscribeCrosshairMove(param => {
       const time = typeof param.time === 'string' ? param.time : null;
       setHover(time ? { time, row: lookup.get(time), forecast: forecastAt.get(time) } : null);
@@ -116,11 +152,20 @@ export default function StockChart({ history, forecast, period, range }) {
         : <> 시 {number(shown.row.open)} 고 {number(shown.row.high)} 저 {number(shown.row.low)} 종 {number(shown.row.close)} · 반입량 {number(shown.row.intake)}톤</>)}
       {shown.forecast && <> <span style={{ color: FORECAST }}>{shown.forecast.horizon}일 후 예측 {number(shown.forecast.price)}원{Number.isFinite(shown.forecast.mae) && ` · 과거 평균 오차 ±${number(Math.round(shown.forecast.mae))}원`}</span></>}
     </div>
-    {withheld.length > 0 && <div className="stock-withheld">{withheld.join('·')} 예측 보류 · 최근 평가에서 예측이 직전 가격보다 부정확했어요</div>}
-    <div ref={box} className="stock-canvas" role="figure" aria-label={`가격 차트 (${period === 'daily' ? '일별 평균가' : period === 'weekly' ? '주봉' : '월봉'}), 아래는 반입량`} />
+    {notes.length > 0 && <div className="stock-withheld" role="note">
+      <strong>{notes.length === blocksInOrder(forecast).length ? '모든 기간' : notes.map(n => blockLabel(n.label)).join(' · ')} 예측 보류</strong>
+      <span> · 예측값을 내지 않았어요</span>
+      <ul>{notes.map(n => <li key={n.label}><b>{blockLabel(n.label)}</b> {n.text}</li>)}</ul>
+    </div>}
+    <div className="stock-canvas-wrap">
+      <div ref={box} className="stock-canvas" role="figure" aria-label={`가격 차트 (${period === 'daily' ? '일별 평균가' : period === 'weekly' ? '주봉' : '월봉'}), 아래는 반입량`} />
+      {bands.map(band => <div key={band.label} className="withheld-band" style={{ left: band.left, width: band.width }} aria-hidden="true">
+        <span>{blockLabel(band.label)}<br />보류</span>
+      </div>)}
+    </div>
     <p className="chart-note">
       {period === 'daily'
-        ? '파란 선은 일별 평균 낙찰가입니다. 주황 점선은 1~7일·14일·28일 후 예측을 이은 선이며, 7일 이후 점 사이 날짜의 예측은 아닙니다. 경매가 없는 일요일은 예측하지 않습니다. 옅은 주황 선은 과거 평가에서의 평균 오차 범위입니다.'
+        ? `파란 선은 일별 평균 낙찰가입니다. 주황 점선은 1~7일·14일·28일 후 예측을 이은 선이며, 7일 이후 점 사이 날짜의 예측은 아닙니다. 경매가 없는 일요일은 예측하지 않습니다. 옅은 주황 선은 과거 평가에서의 평균 오차 범위입니다.${notes.length ? ' 회색 구간은 직전 가격보다 정확하지 않아 예측을 내지 않은 기간입니다.' : ''}`
         : `${period === 'weekly' ? '주' : '월'}봉의 시가·종가는 그 기간 첫·마지막 거래일의 평균가, 고가·저가는 기간 중 일평균가의 최고·최저입니다. 주황 점은 예측가입니다.`}
       {' '}아래 막대는 반입량이며, 일별 화면의 주황 막대는 거래가 평소의 절반 이하인 날입니다.
     </p>

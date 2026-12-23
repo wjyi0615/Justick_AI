@@ -54,6 +54,21 @@ export const blocksInOrder = forecast =>
 export const withheldBlocks = forecast =>
   blocksInOrder(forecast).filter(([, block]) => block.decision === 'persistence').map(([label]) => label);
 export const isWithheld = (forecast, horizon) => horizonChoice(forecast, horizon)?.decision === 'persistence';
+// Why a block was withheld, in the gate's own terms (app/backend/promotion.py `choose`):
+// either no model beat persistence on the selection windows, or the ones that did lost
+// in the recent 60 days. `gap` is how much larger the best such error was, in percent.
+export function withheldReason(block) {
+  const ratios = obj => Object.values(obj || {}).filter(Number.isFinite);
+  const recentLoss = block?.reason === 'lost to persistence in the recent window';
+  const passed = Object.keys(block?.candidates || {}).filter(key => block.candidates[key] < 1);
+  const best = Math.min(...(recentLoss ? ratios(Object.fromEntries(passed.map(key => [key, block.recent?.[key]]))) : ratios(block?.candidates)));
+  const gap = Number.isFinite(best) ? Math.round((best - 1) * 100) : null;
+  const when = recentLoss ? '최근 60일 평가' : '과거 평가';
+  return { when, gap, text: gap > 0 ? `${when}에서 가장 나은 모델도 직전 가격보다 오차가 ${gap}% 컸어요` : `${when}에서 예측이 직전 가격보다 부정확했어요` };
+}
+export const withheldNotes = forecast => blocksInOrder(forecast)
+  .filter(([, block]) => block.decision === 'persistence')
+  .map(([label, block]) => ({ label, horizons: block.horizons, ...withheldReason(block) }));
 // Forecast points a model actually published (persistence horizons left out).
 export const publishedForecasts = forecast => (forecast?.forecasts || []).filter(point => !isWithheld(forecast, point.horizon));
 
@@ -64,7 +79,7 @@ export const publishedForecasts = forecast => (forecast?.forecasts || []).filter
 // Only one day is skipped: a run of thin days is a real supply drop, not noise.
 export function weekAhead(forecast, rows = []) {
   if (!forecast) return null;
-  if (isWithheld(forecast, 7)) return { withheld: true };
+  if (isWithheld(forecast, 7)) return { withheld: true, reason: withheldReason(horizonChoice(forecast, 7)).text };
   const point = forecast.forecasts?.find(item => item.horizon === 7);
   if (!point) return null;
   const reference = isThin(rows.at(-1)) && rows.length > 1 ? rows.at(-2) : rows.at(-1);

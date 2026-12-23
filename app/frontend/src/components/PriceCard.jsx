@@ -28,7 +28,7 @@ export default function PriceCard({ item, grade, rows = [], forecast, error, loa
     {ahead && <div className="card-forecast">
       {ahead.withheld
         // Shown as text, not a tooltip: tooltips need a hover that phones don't have.
-        ? <><span className="withheld">7일 예측 보류</span><small className="withheld-reason">최근 평가에서 예측이 직전 가격보다 부정확했어요</small></>
+        ? <><span className="withheld">7일 예측 보류</span><small className="withheld-reason">{ahead.reason}</small></>
         : <>7일 후 예측 <strong className="nowrap" style={{ color: ahead.delta?.color }}>{arrow(ahead.delta?.gap)} {money(ahead.price)}</strong>{ahead.delta?.percent != null && <span className="nowrap" style={{ color: ahead.delta.color }}> ({ahead.skippedThin ? `${Number(ahead.reference.label.slice(5, 7))}/${Number(ahead.reference.label.slice(8))} 대비 ` : ''}{ahead.delta.gap > 0 ? '+' : ''}{ahead.delta.percent.toFixed(1)}%)</span>}</>}
     </div>}
   </Link>;
