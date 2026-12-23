@@ -66,6 +66,26 @@ export function withheldReason(block) {
   const when = recentLoss ? '최근 60일 평가' : '과거 평가';
   return { when, gap, text: gap > 0 ? `${when}에서 가장 나은 모델도 직전 가격보다 오차가 ${gap}% 컸어요` : `${when}에서 예측이 직전 가격보다 부정확했어요` };
 }
+// A sharp move over the last two weeks (×1.5 up or −1/3 down), the usual reason models
+// built on past patterns lose to "yesterday's price". points: [{ date: 'YYYY-MM-DD', price }].
+export function recentMove(points) {
+  const rows = (points || []).filter(p => Number.isFinite(p.price));
+  const to = rows.at(-1);
+  if (!to) return null;
+  const cutoff = new Date(Date.parse(`${to.date}T00:00:00Z`) - 14 * 86400000).toISOString().slice(0, 10);
+  const from = rows.filter(p => p.date <= cutoff).at(-1);
+  if (!from) return null;
+  const ratio = to.price / from.price;
+  const kind = ratio >= 1.5 ? 'up' : ratio <= 2 / 3 ? 'down' : null;
+  if (!kind) return null;
+  const md = date => `${Number(date.slice(5, 7))}/${Number(date.slice(8))}`;
+  const size = kind === 'up' ? `${ratio.toFixed(1)}배 뛰었어요` : `${Math.round((1 - ratio) * 100)}% 떨어졌어요`;
+  return {
+    kind, ratio,
+    text: `2주 사이 가격이 ${money(from.price)}(${md(from.date)})에서 ${money(to.price)}(${md(to.date)})으로 ${size}. 이렇게 갑자기 움직이면 과거 패턴으로 배운 모델이 따라가기 어려워요.`,
+    short: kind === 'up' ? `2주 새 ${ratio.toFixed(1)}배 급등` : `2주 새 ${Math.round((1 - ratio) * 100)}% 급락`,
+  };
+}
 export const withheldNotes = forecast => blocksInOrder(forecast)
   .filter(([, block]) => block.decision === 'persistence')
   .map(([label, block]) => ({ label, horizons: block.horizons, ...withheldReason(block) }));
@@ -79,7 +99,10 @@ export const publishedForecasts = forecast => (forecast?.forecasts || []).filter
 // Only one day is skipped: a run of thin days is a real supply drop, not noise.
 export function weekAhead(forecast, rows = []) {
   if (!forecast) return null;
-  if (isWithheld(forecast, 7)) return { withheld: true, reason: withheldReason(horizonChoice(forecast, 7)).text };
+  if (isWithheld(forecast, 7)) {
+    const move = recentMove(rows.map(row => ({ date: row.label, price: row.price })));
+    return { withheld: true, reason: move ? `${move.short} · 모델이 따라가지 못해 보류했어요` : withheldReason(horizonChoice(forecast, 7)).text };
+  }
   const point = forecast.forecasts?.find(item => item.horizon === 7);
   if (!point) return null;
   const reference = isThin(rows.at(-1)) && rows.length > 1 ? rows.at(-2) : rows.at(-1);
