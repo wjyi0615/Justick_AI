@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createChart, LineSeries, CandlestickSeries, HistogramSeries, AreaSeries } from 'lightweight-charts';
-import { blockLabel, blocksInOrder, isThin, number, publishedForecasts, withheldNotes } from '../lib/api';
+import { blockLabel, blocksInOrder, isThin, number, publishedForecasts, recentMove, withheldNotes } from '../lib/api';
 import { bucketStart, candles } from '../lib/candles';
 
 const UP = '#dc2626', DOWN = '#2563eb', PRICE = '#2563eb', FORECAST = '#f97316';
@@ -63,6 +63,8 @@ export default function StockChart({ history, forecast, period, range }) {
   const bars = useMemo(() => (period === 'daily' ? null : candles(history, period)), [history, period]);
   const points = forecastPoints(forecast);
   const notes = withheldNotes(forecast);
+  const move = useMemo(() => recentMove(history.date.map((date, i) => ({ date, price: history.price[i] }))), [history]);
+  const when = new Set(notes.map(n => n.when)).size === 1 ? notes[0]?.when : '평가';
   const [bands, setBands] = useState([]);
 
   useEffect(() => {
@@ -155,12 +157,16 @@ export default function StockChart({ history, forecast, period, range }) {
     {notes.length > 0 && <div className="stock-withheld" role="note">
       <strong>{notes.length === blocksInOrder(forecast).length ? '모든 기간' : notes.map(n => blockLabel(n.label)).join(' · ')} 예측 보류</strong>
       <span> · 예측값을 내지 않았어요</span>
+      <p>{move
+        ? `${move.text} 실제로 ${when}에서 모델 예측이 직전 가격을 그대로 쓰는 것보다 부정확해서 내보내지 않았어요.`
+        : '직전 가격보다 정확하지 않은 예측은 내보내지 않아요.'}</p>
       <ul>{notes.map(n => <li key={n.label}><b>{blockLabel(n.label)}</b> {n.text}</li>)}</ul>
     </div>}
     <div className="stock-canvas-wrap">
       <div ref={box} className="stock-canvas" role="figure" aria-label={`가격 차트 (${period === 'daily' ? '일별 평균가' : period === 'weekly' ? '주봉' : '월봉'}), 아래는 반입량`} />
-      {bands.map(band => <div key={band.label} className="withheld-band" style={{ left: band.left, width: band.width }} aria-hidden="true">
-        <span>{blockLabel(band.label)}<br />보류</span>
+      {bands.map((band, i) => <div key={band.label} className="withheld-band" style={{ left: band.left, width: band.width }} aria-hidden="true">
+        {/* Labels of narrow bands (phones) would overlap side by side, so they step down. */}
+        <span style={bands.some(b => b.width < 70) ? { transform: `translateY(${(i - (bands.length - 1) / 2) * 40}px)` } : undefined}>{blockLabel(band.label)}<br />보류</span>
       </div>)}
     </div>
     <p className="chart-note">
