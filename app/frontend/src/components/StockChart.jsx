@@ -87,7 +87,7 @@ export default function StockChart({ history, forecast, period, range }) {
       price = chart.addSeries(AreaSeries, { lineColor: PRICE, topColor: 'rgba(37,99,235,.18)', bottomColor: 'rgba(37,99,235,0)', lineWidth: 2, priceLineVisible: false });
       // The time axis spaces bars by index, not by date. Empty slots for the
       // trading days up to the last forecast keep 28 days ahead looking 28 days away.
-      price.setData([...daily.map(({ time, value }) => ({ time, value })), ...futureDays(last.time, plan.end)]);
+      price.setData([...daily.map(({ time, value }) => ({ time, value })), ...futureDays(last.time, plan.end && addDays(plan.end, 5))]);
       // Dashed path through the forecasts plus a faint ±MAE fan around it, one per run of
       // published blocks. Values between forecast dates are not forecasts; the note says so.
       for (const run of plan.runs) {
@@ -121,7 +121,8 @@ export default function StockChart({ history, forecast, period, range }) {
 
     const end = period === 'daily' ? (plan.end || last.time) : !points.length ? bars.at(-1).time : bucketStart(points.at(-1).date, period);
     const days = RANGES[range][1];
-    if (days) chart.timeScale().setVisibleRange({ from: addDays(last.time, -days), to: end });
+    // A few blank days after the last forecast keep its point clear of the price axis.
+    if (days) chart.timeScale().setVisibleRange({ from: addDays(last.time, -days), to: period === 'daily' ? addDays(end, 5) : end });
     else chart.timeScale().fitContent();
 
     const lookup = new Map(period === 'daily' ? daily.map(row => [row.time, row]) : bars.map(bar => [bar.time, bar]));
