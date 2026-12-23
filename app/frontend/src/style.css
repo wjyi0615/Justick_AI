@@ -58,9 +58,11 @@ input:focus-visible { outline: 2px solid #2db400; outline-offset: 3px; }
 /* Over the price pane only: the intake pane (80 px) and the time axis sit below it. */
 .stock-canvas-wrap { position: relative; }
 .withheld-band { position: absolute; top: 0; bottom: 112px; pointer-events: none; z-index: 2;
-  border-left: 1px dashed #cbd5e1; display: flex; align-items: flex-start; }
-.withheld-band span { margin: 8px 0 0 6px; font-size: 12px; font-weight: 500; line-height: 1.2; color: #64748b; text-align: center;
-  background: #fff; border: 1px solid #e2e8f0; border-radius: 4px; padding: 2px 6px; white-space: nowrap; }
+  border-left: 1.5px dashed #94a3b8; display: flex; align-items: flex-start; }
+/* A flag on the top of its line, so it reads as that line's label; the price line always
+   ends to the left of the first line, so the flag stays clear of it. */
+.withheld-band span { margin-top: 4px; font-size: 12px; font-weight: 500; line-height: 1.2; color: #475569; text-align: center;
+  background: #f8fafc; border: 1px solid #94a3b8; border-left: none; border-radius: 0 4px 4px 0; padding: 2px 6px; white-space: nowrap; }
 .empty-chart { height: 250px; display: grid; place-items: center; color: #666; }
 .chart-note, .historical-note { font-size: 12px; color: #666; text-align: center; margin: 12px auto; padding: 0 10px; }
 .forecast-reason { max-width: 720px; margin: 28px auto 0; padding: 0 10px; }
