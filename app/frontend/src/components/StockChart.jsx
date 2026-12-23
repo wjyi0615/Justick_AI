@@ -165,10 +165,12 @@ export default function StockChart({ history, forecast, period, range }) {
     </div>}
     <div className="stock-canvas-wrap">
       <div ref={box} className="stock-canvas" role="figure" aria-label={`가격 차트 (${period === 'daily' ? '일별 평균가' : period === 'weekly' ? '주봉' : '월봉'}), 아래는 반입량`} />
-      {bands.map((band, i) => <div key={band.label} className="withheld-band" style={{ left: band.left, width: band.width }} aria-hidden="true">
-        {/* Narrow bands (phones) have no room for a label each: one label on the first, the notice above lists the periods. */}
-        {!bands.some(b => b.width < 56) ? <span>{blockLabel(band.label)}<br />보류</span> : i === 0 && <span>예측<br />보류</span>}
-      </div>)}
+      {/* Narrow bands (phones) have no room for a line and a label each: they merge into one
+          from the first start line, with one label; the notice above lists the periods. */}
+      {(bands.some(b => b.width < 56) ? [{ label: 'all', left: bands[0].left, width: bands.at(-1).left + bands.at(-1).width - bands[0].left }] : bands)
+        .map(band => <div key={band.label} className="withheld-band" style={{ left: band.left, width: band.width }} aria-hidden="true">
+          <span>{band.label === 'all' ? '예측' : blockLabel(band.label)}<br />보류</span>
+        </div>)}
     </div>
     <p className="chart-note">
       {period === 'daily'
