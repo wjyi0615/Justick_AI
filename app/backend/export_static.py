@@ -6,6 +6,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from app.backend.api import create_app
+from app.backend.item_pages import write_item_pages
 from rebuild.crops import trained_series
 
 SERIES_QUERIES = ("period=daily&limit=2", "period=daily&limit=30",
@@ -48,6 +49,8 @@ def main():
     parser.add_argument("--out", type=Path, required=True, help="Built site directory, e.g. app/frontend/dist")
     args = parser.parse_args()
     print(f"Wrote {export(args.db, args.out)} JSON files")
+    catalog = json.loads((args.out / static_path("/api/catalog")).read_text(encoding="utf-8"))
+    print(f"Wrote {write_item_pages(catalog, args.out)} item pages")
 
 
 if __name__ == "__main__":
