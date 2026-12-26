@@ -37,6 +37,7 @@ flowchart TD
 - `app/backend/store.py`: prices, runs, forecasts and active pointer; rejects replacing a newer snapshot.
 - `app/backend/api.py`: `/api/catalog` lists the registry crops and grades that were published, in site order, and the site builds its lists from it, so a grade too thin to publish (onion HIGH on katSale) has no card; history aggregates with the usual intake, daily history for the chart (`/api/history`), active forecast with selection and explanations, run history; no model execution per request.
 - `app/backend/export_static.py`: writes each response the frontend requests, through the FastAPI app, for the static site.
+- `app/backend/item_pages.py`: a page file per crop and grade (own title, description and address) and `sitemap.xml`, so detail addresses answer 200 on GitHub Pages.
 - `app/frontend/`: React site; `VITE_STATIC` reads exported JSON, `VITE_DATA_SOURCE` selects source labels.
 
 ### Provenance

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useParams, Link, Navigate, useNavigate } from 'react-router-dom';
 import { grades, periods, detailPath, findProduce, hasGrade, useCatalog } from '../data/produce';
-import { asset, useRequest } from '../lib/api';
+import { asset, itemTitle, useRequest, useTitle } from '../lib/api';
 import './DetailPage.css';
 import StockChart, { RANGES } from './StockChart';
 import ForecastReason from './ForecastReason';
@@ -14,6 +14,7 @@ import { source } from '../data/source';
 
 function Detail({ item, grade }) {
   const navigate = useNavigate();
+  useTitle(itemTitle(item.name, grades[grade]));
   const [period, setPeriod] = useState('daily');
   const [range, setRange] = useState('3m');
   const base = `${item.key}/${grade.toUpperCase()}`;
