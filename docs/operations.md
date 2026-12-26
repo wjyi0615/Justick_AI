@@ -32,6 +32,8 @@ python -m app.backend.batch --source-dir app-state/market \
 
 처음 한 번 필요한 설정: Settings → Secrets and variables → Actions에 `DATA_GO_KR_KEY` 등록, Settings → Pages → Source를 **GitHub Actions**로 설정. 수동 실행(Run workflow)에서는 기간과 `publish` 여부를 지정할 수 있습니다.
 
+검색 등록: `app/frontend/public/google3d920e2ef7ea9b71.html`은 Google Search Console 소유권 확인 파일입니다. 지우면 확인이 풀립니다. 사이트맵은 배포할 때마다 `sitemap.xml`로 새로 만듭니다.
+
 ## 실행 메타데이터 (MLflow)
 
 S3 버킷(`s3://<MLFLOW_BUCKET>/mlflow/mlflow.db`)의 SQLite 파일 하나에 모든 값이 들어 있습니다. 워크플로가 실행 시작에 내려받고, 학습 뒤 보관 정책을 적용해 다시 올립니다. 모델 파일과 artifact는 저장하지 않습니다(MLflow가 artifact 위치를 절대 경로로 저장해 실행 서버 밖에서 깨지기 때문).
