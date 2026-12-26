@@ -4,29 +4,58 @@ from xml.etree import ElementTree
 
 import pytest
 
-from app.backend.item_pages import write_item_pages
+from app.backend.item_pages import usual_text, write_item_pages
 
 INDEX = (Path(__file__).parents[1] / "frontend/index.html").read_text(encoding="utf-8")
-CATALOG = [{"key": "lettuce", "name": "상추", "grades": [{"grade": "SPECIAL", "as_of": "2026-12-25"}]},
-           {"key": "onion", "name": "양파", "grades": [{"grade": "HIGH", "as_of": "2026-12-24"},
-                                                     {"grade": "SPECIAL", "as_of": "2026-12-25"}]}]
+CATALOG = [{"key": "lettuce", "name": "상추", "unit": "4kg", "grades": [{"grade": "SPECIAL", "as_of": "2026-12-25"}]},
+           {"key": "onion", "name": "양파", "unit": "1kg", "grades": [{"grade": "HIGH", "as_of": "2026-12-24"},
+                                                                    {"grade": "SPECIAL", "as_of": "2026-12-25"}]}]
+
+HISTORY = {"date": ["2026-12-24", "2026-12-25"], "price": [11000.0, 12345.0]}
+USUAL = {"now": 12000.0, "usual": 8000.0, "season": [{"year": 2024, "price": 7000.5}, {"year": 2025, "price": 9000.0}]}
+
+
+def load(url):
+    return HISTORY if url.startswith("/api/history/") else USUAL
 
 
 def test_each_published_series_gets_its_own_page(tmp_path):
     (tmp_path / "index.html").write_text(INDEX, encoding="utf-8")
-    assert write_item_pages(CATALOG, tmp_path) == 3
+    assert write_item_pages(CATALOG, tmp_path, load) == 3
     assert not (tmp_path / "detail/lettuce/high.html").exists()
     page = (tmp_path / "detail/lettuce/special.html").read_text(encoding="utf-8")
     assert "<title>상추(특) 도매가 · 딱대</title>" in page
     assert 'og:url" content="https://wjyi0615.github.io/Justick_AI/detail/lettuce/special"' in page
-    # Only the text about the page changes: the same app loads.
+    # The same app loads.
     assert re.findall("<script.*?</script>", page) == re.findall("<script.*?</script>", INDEX)
-    assert (tmp_path / "index.html").read_text(encoding="utf-8") == INDEX
+
+
+def test_prices_are_readable_without_running_the_app(tmp_path):
+    (tmp_path / "index.html").write_text(INDEX, encoding="utf-8")
+    write_item_pages(CATALOG, tmp_path, load)
+    page = (tmp_path / "detail/lettuce/special.html").read_text(encoding="utf-8")
+    assert "2026-12-25 가락시장 상추(특) 도매가격은 4kg에 12,345원이에요." in page
+    assert "중간값은 12,000원으로, 평소보다 50% 비싸요. 평소 이맘때 가격은 8,000원이에요." in page
+    assert page.index("<td>2026-12-25</td>") < page.index("<td>2026-12-24</td>")
+    assert "<td>2025년</td><td>9,000원</td>" in page
+    assert "<td>2024년</td><td>7,001원</td>" in page  # rounded as in the app
+    # Previews are cached, so the head carries no price.
+    assert "원" not in page.split("</head>")[0]
+    home = (tmp_path / "index.html").read_text(encoding="utf-8")
+    link = '<a href="https://wjyi0615.github.io/Justick_AI/detail/onion/high">양파(상) 도매가</a> 1kg 12,345원'
+    assert link in home and link in page
+
+
+@pytest.mark.parametrize("now, usual, expected", [
+    (1200, 1000, "평소와 비슷해요"), (700, 1000, "평소보다 30% 싸요"), (2500, 1000, "평소의 2.5배예요"), (1000, None, "")])
+def test_usual_text_follows_the_app(now, usual, expected):
+    text = usual_text({"now": now, "usual": usual})
+    assert expected in text if expected else text == ""
 
 
 def test_sitemap_lists_the_home_page_and_every_item_page(tmp_path):
     (tmp_path / "index.html").write_text(INDEX, encoding="utf-8")
-    write_item_pages(CATALOG, tmp_path)
+    write_item_pages(CATALOG, tmp_path, load)
     ns = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
     home = "https://wjyi0615.github.io/Justick_AI/"
     urls = ElementTree.parse(tmp_path / "sitemap.xml").findall("s:url", ns)
@@ -38,4 +67,10 @@ def test_sitemap_lists_the_home_page_and_every_item_page(tmp_path):
 def test_a_changed_index_fails_instead_of_publishing_the_wrong_title(tmp_path):
     (tmp_path / "index.html").write_text(INDEX.replace("og:title", "og:name"), encoding="utf-8")
     with pytest.raises(ValueError, match="og:title"):
-        write_item_pages(CATALOG, tmp_path)
+        write_item_pages(CATALOG, tmp_path, load)
+
+
+def test_a_changed_root_fails_instead_of_publishing_empty_pages(tmp_path):
+    (tmp_path / "index.html").write_text(INDEX.replace('id="root"', 'id="app"'), encoding="utf-8")
+    with pytest.raises(ValueError, match="root"):
+        write_item_pages(CATALOG, tmp_path, load)
