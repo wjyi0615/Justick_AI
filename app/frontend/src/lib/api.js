@@ -25,6 +25,13 @@ export function useRequest(url) {
   return { ...(result.url === url ? result : { loading: true }), retry: () => setAttempt(n => n + 1) };
 }
 
+// The tab title follows the page, also when moving between pages without a reload.
+export const SITE_TITLE = '딱대 · 가락시장 농산물 도매가 예측';
+export const itemTitle = (name, grade) => `${name}(${grade}) 도매가 · 딱대`; // Must match item_page in app/backend/item_pages.py.
+export function useTitle(title) {
+  useEffect(() => { document.title = title; }, [title]);
+}
+
 export const number = value => Number.isFinite(value) ? value.toLocaleString('ko-KR', { maximumFractionDigits: 0 }) : '—';
 export const money = value => Number.isFinite(value) ? `${number(value)}원` : '—';
 

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { grades, hasGrade, useCatalog } from '../data/produce';
-import { asset, getJSON } from '../lib/api';
+import { asset, getJSON, SITE_TITLE, useTitle } from '../lib/api';
 import PriceCard from './PriceCard';
 import SearchForm from './SearchForm';
 import WeatherBox from './WeatherBox';
@@ -8,6 +8,7 @@ import RequestState from './RequestState';
 import './MainPage.css';
 
 export default function MainPage() {
+  useTitle(SITE_TITLE);
   const [grade, setGrade] = useState('special');
   const [picked, setGroup] = useState('');
   const [market, setMarket] = useState({});
