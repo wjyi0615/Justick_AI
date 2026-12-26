@@ -1,10 +1,8 @@
 .detail-page { padding: 24px 20px 20px; }
-/* Centered over the cards; it used to sit 600px from the left at any width. */
+/* Centered over the summary; it used to sit 600px from the left at any width. */
 .detail-title { text-align: center; margin: 0 20px 50px; font-size: 24px; font-weight: 500; line-height: 1.2; }
 .detail-title .highlight { color: rgb(5, 72, 173); font-weight: bold; }
 .detail-title .normal { color: #333; }
-.detail-card-body { padding: 1rem; }
-.detail-card-title { margin-bottom: .5rem; font-size: 16px; font-weight: 600; line-height: 1.2; }
 .period-buttons { display: flex; margin: 24px 0 0 0; gap: 6px; height: 40px; }
 .period-button {
   padding: 6px 12px; font-size: 14px; border-radius: 8px; background-color: #e0e0e0; color: black;
@@ -13,7 +11,3 @@
 .period-button[aria-pressed="true"] { background-color: #4287f5; color: white; font-weight: bold; }
 .graph-section { padding: 20px 0; }
 @media (max-width: 1100px) { .detail-title { font-size: 18px; } }
-@media (max-width: 600px) {
-  .detail-card-body { padding: 10px 6px; }
-  .detail-card-title { font-size: 13px; }
-}

@@ -11,9 +11,13 @@
 .price-card .price-diff { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
 .price-card .diff-label { font-size: 13px; color: #444; }
 .price-card .diff-value { font-size: 14px; font-weight: bold; }
+.price-card .card-usual { font-size: 13px; font-weight: 700; line-height: 1.3; padding: 4px 8px; border-radius: 6px; white-space: nowrap; }
+.price-card .card-usual.up { color: #b91c1c; background: #fef2f2; }
+.price-card .card-usual.down { color: #1d4ed8; background: #eff6ff; }
 @media (max-width: 600px) {
   .price-card { padding: 12px; }
   .price-card .item-price { font-size: 18px; }
+  .price-card .card-usual { font-size: 12px; padding: 4px 6px; }
   /* A narrow card wraps the forecast's "(12/15 대비 +29.5%)" instead of cutting it off. */
   .price-card .card-forecast .nowrap + .nowrap { white-space: normal; }
 }

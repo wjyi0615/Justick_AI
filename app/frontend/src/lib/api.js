@@ -42,6 +42,15 @@ export function isPreviousDay(rows) {
 export const THIN_RATIO = 0.5;
 export const isThin = row => Number.isFinite(row?.intake) && row.usual_intake > 0 && row.intake <= row.usual_intake * THIN_RATIO;
 
+// Closer than this to the usual price for the season is not worth a label; about half of all days are.
+export const USUAL_GAP = 0.2;
+export function usualGap(report) {
+  const ratio = report?.usual ? report.now / report.usual : 1;
+  if (Math.abs(ratio - 1) <= USUAL_GAP) return { kind: '', text: '' };
+  if (ratio >= 2) return { kind: 'up', text: `평소의 ${ratio.toFixed(1)}배예요` };
+  return { kind: ratio > 1 ? 'up' : 'down', text: `평소보다 ${Math.round(Math.abs(ratio - 1) * 100)}% ${ratio > 1 ? '비싸요' : '싸요'}` };
+}
+
 export const MODEL_NAMES = { 'hist-gradient-boosting': 'HGB', xgboost: 'XGBoost', dlinear: 'DLinear', lstm: 'LSTM', persistence: '직전 가격' };
 // Each horizon block (1–7, 14, 28 days) is chosen on its own; persistence means the gate
 // withheld a model forecast for that block.

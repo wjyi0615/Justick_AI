@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { useParams, Link, Navigate, useNavigate } from 'react-router-dom';
 import { grades, periods, detailPath, findProduce, hasGrade, useCatalog } from '../data/produce';
-import { asset, useRequest, change, isPreviousDay, money, number } from '../lib/api';
+import { asset, useRequest } from '../lib/api';
 import './DetailPage.css';
 import StockChart, { RANGES } from './StockChart';
 import ForecastReason from './ForecastReason';
 import PriceTable from './PriceTable';
 import ExperimentPanel from './ExperimentPanel';
 import PerformancePanel from './PerformancePanel';
+import PriceSummary from './PriceSummary';
 import RequestState from './RequestState';
 import { source } from '../data/source';
 
@@ -22,27 +23,10 @@ function Detail({ item, grade }) {
   const history = useRequest(`/api/history/${base}`);
   const rows = recent.data || [];
   const latest = rows.at(-1);
-  const cards = [
-    { key: 'price', title: '가락시장 도매가격', unit: `(${item.unit} 상품 기준)`, org: source.org, value: money(latest?.price), delta: change(latest?.price, rows.at(-2)?.price) },
-    { key: 'intake', title: '가락시장 반입량', unit: `(${source.intakeUnit})`, org: source.org, value: number(latest?.intake), delta: change(latest?.intake, rows.at(-2)?.intake) },
-  ];
   return <div className="detail-page">
     <h1 className="detail-title"><img className="detail-icon" src={asset(`icons/${item.name}컬.png`)} alt="" width="44" height="44" /><span className="highlight">{item.name}({grades[grade]}) 거래 가격</span>{' '}<span className="normal">바로 보기</span></h1>
     <div className="detail-grade"><label>등급 <select aria-label="등급" value={grade} onChange={e => navigate(detailPath(item, e.target.value))}>{Object.entries(grades).filter(([key]) => hasGrade(item, key)).map(([key, label]) => <option key={key} value={key}>{label} 등급</option>)}</select></label></div>
-    <div className="detail-cards">
-      {cards.map(card => <div key={card.key} className={`detail-card ${card.key === 'price' ? 'selected' : ''}`}>
-        <div className="detail-card-body">
-          <div className="detail-card-title">{card.title}</div>
-          <div className="detail-value">{recent.loading ? '조회 중' : card.value}</div>
-          <div className="detail-unit">{card.unit}</div>
-          <div className="detail-change" style={{ color: card.delta?.color || '#777' }}>
-            {isPreviousDay(rows) ? '전일대비' : '이전 관측대비'} {card.delta ? `${card.delta.gap > 0 ? '+' : ''}${number(card.delta.gap)} (${card.delta.percent == null ? '—' : card.delta.percent.toFixed(1) + '%'})` : '—'}
-          </div>
-          <div className="detail-source">{card.org}</div>
-          <div className="detail-date">{latest ? `${latest.label} 기준` : ''}</div>
-        </div>
-      </div>)}
-    </div>
+    <PriceSummary item={item} grade={grade} recent={recent} />
     {recent.error && <RequestState request={recent} />}
     <div className="graph-section">
       <div className="period-row">

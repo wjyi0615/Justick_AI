@@ -22,9 +22,10 @@ export default function MainPage() {
     const base = item => `${item.key}/${grade.toUpperCase()}`;
     Promise.all([
       Promise.allSettled(shown.map(item => getJSON(`/api/series/${base(item)}?period=daily&limit=30`, controller.signal))),
-      // A missing forecast only hides the card's forecast line; prices still show.
+      // A missing forecast or usual price only hides its line on the card; prices still show.
       Promise.allSettled(shown.map(item => getJSON(`/api/forecast/${base(item)}`, controller.signal))),
-    ]).then(([results, forecasts]) => { if (!controller.signal.aborted) setMarket({ grade, results, forecasts }); });
+      Promise.allSettled(shown.map(item => getJSON(`/api/usual/${base(item)}`, controller.signal))),
+    ]).then(([results, forecasts, usual]) => { if (!controller.signal.aborted) setMarket({ grade, results, forecasts, usual }); });
     return () => controller.abort();
   }, [catalog.items, grade, attempt]);
   const groups = [...new Set(shown.map(item => item.group))];
@@ -56,7 +57,7 @@ export default function MainPage() {
         {!catalog.items && <RequestState request={{ ...catalog, loading: !catalog.error }} />}
         {failed && <div className="market-error" role="alert">일부 가격을 불러오지 못했습니다. <button onClick={() => setAttempt(n => n + 1)}>다시 시도</button></div>}
         <div className="card-grid" aria-label="농산물 가격 목록">
-          {shown.map((item, index) => (!group || item.group === group) && <PriceCard key={item.key} item={item} grade={grade} rows={results?.[index].value} forecast={market.grade === grade ? market.forecasts?.[index].value : undefined} error={results?.[index].status === 'rejected'} loading={!results} />)}
+          {shown.map((item, index) => (!group || item.group === group) && <PriceCard key={item.key} item={item} grade={grade} rows={results?.[index].value} forecast={market.grade === grade ? market.forecasts?.[index].value : undefined} usual={market.grade === grade ? market.usual?.[index].value : undefined} error={results?.[index].status === 'rejected'} loading={!results} />)}
         </div>
       </div>
       <div className="side-boxes">

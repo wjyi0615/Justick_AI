@@ -2,13 +2,14 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import './PriceCard.css';
 import { detailPath } from '../data/produce';
-import { asset, change, isPreviousDay, isThin, money, number, weekAhead } from '../lib/api';
+import { asset, change, isPreviousDay, isThin, money, number, usualGap, weekAhead } from '../lib/api';
 import Sparkline from './Sparkline';
 
-export default function PriceCard({ item, grade, rows = [], forecast, error, loading }) {
+export default function PriceCard({ item, grade, rows = [], forecast, usual, error, loading }) {
   const latest = rows.at(-1);
   const delta = change(latest?.price, rows.at(-2)?.price);
   const ahead = weekAhead(forecast, rows);
+  const gap = usualGap(usual);
   const arrow = gap => (gap > 0 ? '▲' : gap < 0 ? '▼' : '');
   return <Link className="price-card" to={detailPath(item, grade)} aria-label={`${item.name} 상세 보기`}>
     <img className="card-icon" src={asset(`icons/${item.name}컬.png`)} alt="" width="48" height="48" />
@@ -25,6 +26,7 @@ export default function PriceCard({ item, grade, rows = [], forecast, error, loa
         {isThin(latest) && <span className="card-thin">거래 적음</span>}
       </>}
     </div>
+    {gap.text && <div className={`card-usual ${gap.kind}`}>{gap.text}</div>}
     {ahead && <div className="card-forecast">
       {ahead.withheld
         // Shown as text, not a tooltip: tooltips need a hover that phones don't have.

@@ -31,18 +31,21 @@ CLOSURE_SHARE = 0.1
 CLOSURE_WINDOW = 20
 
 
+def closure_days(totals: pd.Series) -> frozenset[pd.Timestamp]:
+    """Near closures in the market's total intake per day, each judged on earlier days only."""
+    usual = totals.shift(1).rolling(CLOSURE_WINDOW, min_periods=5).median()
+    return frozenset(totals.index[totals < CLOSURE_SHARE * usual])
+
+
 def near_closures(data_dir: Path, crops=TRAINED) -> frozenset[pd.Timestamp]:
-    """Near-closure days for the whole market, each judged on earlier days only.
+    """Near-closure days for the whole market.
     Their prices come from a few trades; training and forecasts leave them out."""
     frames = [pd.read_csv(source_csv(crop, data_dir), usecols=["year", "month", "day", "intake"])
               for crop in crops if source_csv(crop, data_dir).exists()]
     if not frames:
         return frozenset()
     data = pd.concat(frames, ignore_index=True)
-    totals = data.groupby(pd.to_datetime(data[["year", "month", "day"]]))["intake"].sum().sort_index()
-    usual = totals.shift(1).rolling(CLOSURE_WINDOW, min_periods=5).median()
-    return frozenset(totals.index[totals < CLOSURE_SHARE * usual])
-
+    return closure_days(data.groupby(pd.to_datetime(data[["year", "month", "day"]]))["intake"].sum().sort_index())
 
 
 def load_series(path: Path, grade: str, as_of: str | None = None) -> pd.DataFrame:
