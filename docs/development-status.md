@@ -90,6 +90,7 @@ Same merge rule as above (squash, pinned to the PR head, all checks passed).
 | [#68](https://github.com/wjyi0615/Justick_AI/pull/68) | `4cd6c5a` | Old candidate runs are archived to `mlflow/archive/` in S3 instead of deleted; first S3 upload verified in [run 50196465009](https://github.com/wjyi0615/Justick_AI/actions/runs/50196465009) (34.4 MB) |
 | [#69](https://github.com/wjyi0615/Justick_AI/pull/69) | `119d35d` | Fetch checks reachability first and retries on a new runner (some runner IPs never reach katSale; [decision 0005](decisions/0005-blocked-runners.md)) |
 | [#80](https://github.com/wjyi0615/Justick_AI/pull/80) | `ea1a451` | Usual price for the season (`/api/usual`): a line on the main cards when the gap is over 20%, one summary with a column per year on the detail page. Deployed in [run 51937629091](https://github.com/wjyi0615/Justick_AI/actions/runs/51937629091) (data through 2026-12-25) and checked on the live site |
+| [#82](https://github.com/wjyi0615/Justick_AI/pull/82) | `ba21733` | A page file per crop and grade with its own title, and `sitemap.xml`, so detail addresses no longer answer 404 on Pages. Deployed in [run 51942263084](https://github.com/wjyi0615/Justick_AI/actions/runs/51942263084) |
 
 Latest verified deploy: [run 49577928018](https://github.com/wjyi0615/Justick_AI/actions/runs/49577928018) at `5af49da` (scheduled; data through 2026-12-15, 54 crop-days fetched including the refetched week), site https://wjyi0615.github.io/Justick_AI/
 
