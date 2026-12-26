@@ -11,7 +11,9 @@ from fastapi import FastAPI, HTTPException, Query
 
 from app.backend.monitoring import report
 from app.backend.store import connect, initialize
+from app.backend.usual import usual_report
 from rebuild.crops import BOTH, BY_KEY, REGISTRY
+from rebuild.data import closure_days
 
 Crop = Literal[tuple(BY_KEY)]
 Grade = Literal[BOTH]
@@ -82,6 +84,15 @@ def create_app(db_path: Path):
         rows = with_usual_intake([dict(row) for row in rows])
         return {"date": [row["label"] for row in rows], "price": [row["price"] for row in rows],
                 "intake": [row["intake"] for row in rows], "usual_intake": [row["usual_intake"] for row in rows]}
+
+    @app.get("/api/usual/{crop}/{grade}")
+    def usual(crop: Crop, grade: Grade):
+        with closing(connect(db_path)) as db:
+            totals = pd.read_sql("SELECT date,SUM(intake) AS intake FROM prices GROUP BY date ORDER BY date", db,
+                                 parse_dates=["date"], index_col="date")["intake"]
+            prices = pd.read_sql("SELECT date,price FROM prices WHERE crop=? AND grade=? ORDER BY date", db,
+                                 params=(crop, grade), parse_dates=["date"], index_col="date")["price"]
+        return usual_report(prices[~prices.index.isin(closure_days(totals))])
 
     @app.get("/api/forecast/{crop}/{grade}")
     def forecast(crop: Crop, grade: Grade):

@@ -33,6 +33,12 @@ def is_trading_day(day: date) -> bool:
     return not names & CLOSED_HOLIDAYS
 
 
+def near_major_holiday(day: date, within: int = 14) -> bool:
+    """Whether Seollal or Chuseok falls within `within` days of `day`, before or after."""
+    around = (day + timedelta(days=i) for i in range(-within, within + 1))
+    return any({"설날", "추석"} & set((_public_holidays(d.year).get(d) or "").split("; ")) for d in around)
+
+
 def trading_days(start: date, end: date) -> list[date]:
     """Trading days in [start, end]."""
     return [d for d in (start + timedelta(days=i) for i in range((end - start).days + 1)) if is_trading_day(d)]
