@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import NavigationBar from './components/NavigationBar';
 import MainPage from './components/MainPage';
 const DetailPage = lazy(() => import('./components/DetailPage'));
+const PolicyPage = lazy(() => import('./components/PolicyPage'));
 import './style.css';
 import { source } from './data/source';
 
@@ -16,6 +17,7 @@ function App() {
     <div className="page-content"><Routes>
       <Route path="/" element={<MainPage />} />
       <Route path="/detail/:key/:grade" element={<Suspense fallback={<p className="request-state" role="status">조회 중…</p>}><DetailPage /></Suspense>} />
+      <Route path="/policy" element={<Suspense fallback={<p className="request-state" role="status">조회 중…</p>}><PolicyPage /></Suspense>} />
       <Route path="*" element={<main className="not-found"><h1>페이지를 찾을 수 없습니다.</h1><Link to="/">홈으로 돌아가기</Link></main>} />
     </Routes></div>
     <footer>{source.footer}<br />

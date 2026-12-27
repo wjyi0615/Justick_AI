@@ -16,6 +16,8 @@ USUAL = {"now": 12000.0, "usual": 8000.0, "season": [{"year": 2024, "price": 700
 
 
 def load(url):
+    if url == "/api/policies":
+        return []
     return HISTORY if url.startswith("/api/history/") else USUAL
 
 
@@ -74,3 +76,14 @@ def test_a_changed_root_fails_instead_of_publishing_empty_pages(tmp_path):
     (tmp_path / "index.html").write_text(INDEX.replace('id="root"', 'id="app"'), encoding="utf-8")
     with pytest.raises(ValueError, match="root"):
         write_item_pages(CATALOG, tmp_path, load)
+
+
+def test_policies_get_a_readable_page_and_a_sitemap_entry(tmp_path):
+    policy = {"date": "2026-12-21", "title": "배추 <수급> 대책", "summary": "추가로 비축한다.", "ministry": "농림축산식품부",
+              "url": "https://www.mafra.go.kr/1", "crops": ["cabbage"]}
+    (tmp_path / "index.html").write_text(INDEX, encoding="utf-8")
+    assert write_item_pages(CATALOG, tmp_path, lambda url: [policy] if url == "/api/policies" else load(url)) == 3
+    page = (tmp_path / "policy.html").read_text(encoding="utf-8")
+    assert "<title>농산물 정책 소식 · 딱대</title>" in page
+    assert '<a href="https://www.mafra.go.kr/1">배추 &lt;수급&gt; 대책</a>' in page
+    assert "Justick_AI/policy</loc><lastmod>2026-12-21<" in (tmp_path / "sitemap.xml").read_text(encoding="utf-8")

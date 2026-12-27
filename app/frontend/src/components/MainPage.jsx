@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { grades, hasGrade, useCatalog } from '../data/produce';
 import { asset, getJSON, SITE_TITLE, useTitle } from '../lib/api';
+import PolicyStrip from './PolicyStrip';
 import PriceCard from './PriceCard';
 import SearchForm from './SearchForm';
 import WeatherBox from './WeatherBox';
@@ -41,6 +42,7 @@ export default function MainPage() {
       <h1 className="intro-title1">농산물 예측서비스 <span className="brand">&quot;딱대&quot;</span></h1>
       <SearchForm />
     </section>
+    <PolicyStrip />
     <div className="card-section">
       <div className="market-box">
         <div className="title-row">
