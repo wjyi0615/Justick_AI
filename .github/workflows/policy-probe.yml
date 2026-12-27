@@ -22,5 +22,5 @@ jobs:
             a=20261001; b=20261227
             curl -sS -G --connect-timeout 10 --max-time 60 -o r.json -w "ROW mofe $fmt http=%{http_code}\n" https://apis.data.go.kr/1053000/brief/list \
               --data-urlencode "serviceKey=$KEY" -d start_date=$a -d end_date=$b -d page_no=1 -d page_unit=500 -d result_type=json || true
-            python show.py
+            PYTHONPATH=. python show.py
           done
