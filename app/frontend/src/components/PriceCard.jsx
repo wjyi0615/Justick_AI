@@ -20,7 +20,7 @@ export default function PriceCard({ item, grade, rows = [], forecast, usual, err
     {rows.length > 1 && <Sparkline values={rows.map(row => row.price)} />}
     <div className="price-diff">
       {error ? <div className="diff-label">조회 실패</div> : <>
-        <div className="diff-label">{isPreviousDay(rows) ? '전일대비' : '이전 관측대비'}</div>
+        <div className="diff-label diff-basis">{isPreviousDay(rows) ? '전일대비' : '이전 관측대비'}</div>
         {/* One line for the change: direction, amount and rate together. */}
         <div className="diff-value" style={{ color: delta?.color || '#777' }}>{delta ? `${arrow(delta.gap)} ${number(Math.abs(delta.gap))}원${delta.percent == null ? '' : ` (${Math.abs(delta.percent).toFixed(1)}%)`}` : '—'}</div>
         {isThin(latest) && <span className="card-thin">거래 적음</span>}

@@ -117,7 +117,7 @@ export function weekAhead(forecast, rows = []) {
   if (!forecast) return null;
   if (isWithheld(forecast, 7)) {
     const move = recentMove(rows.map(row => ({ date: row.label, price: row.price })));
-    return { withheld: true, reason: move ? `${move.short} · 모델이 따라가지 못해 보류했어요` : withheldReason(horizonChoice(forecast, 7)).text };
+    return { withheld: true, reason: move ? `${move.short}해 모델이 못 따라가요` : withheldReason(horizonChoice(forecast, 7)).text };
   }
   const point = forecast.forecasts?.find(item => item.horizon === 7);
   if (!point) return null;

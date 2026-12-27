@@ -148,7 +148,6 @@ footer a { text-decoration: underline; }
 .crop-groups button:focus-visible { outline: 2px solid #1d7a00; outline-offset: 2px; }
 
 .card-icon { position: absolute; top: 14px; right: 14px; width: 48px; height: 48px; pointer-events: none; }
-@media (max-width: 600px) { .card-icon { top: 10px; right: 8px; width: 30px; height: 30px; } }
 .detail-icon { width: 44px; height: 44px; vertical-align: middle; margin-right: 8px; }
 /* Plain prices from app/backend/item_pages.py, on screen only until the app replaces them. */
 .static-page { max-width: 720px; margin: var(--navbar-height) auto 0; padding: 24px 16px; }
