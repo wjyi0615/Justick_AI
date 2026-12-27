@@ -107,8 +107,9 @@ def parse_mafra(xml: str) -> list[dict]:
 def parse_mofe(body: str) -> list[dict]:
     """Replies to news reports, titled (보도설명), are left out."""
     items = MOFE_ITEM.findall(body)
-    if '"totalCnt"' not in body or len(items) != body.count('"itemId"'):
-        raise ValueError(f"MOFE response not understood: {len(items)} of {body.count('"itemId"')} items read")
+    expected = body.count('"itemId"')
+    if '"totalCnt"' not in body or len(items) != expected:
+        raise ValueError(f"MOFE response not understood: {len(items)} of {expected} items read")
     plain = lambda markup: html.unescape(re.sub(r"<[^>]+>", " ", markup.replace('\\"', '"').replace("\\n", " ")))
     found = [announcement(datetime.strptime(day, "%m/%d/%Y").date(), plain(title), plain(text), MOFE,
                           MOFE_PAGE.format(int(number)))
