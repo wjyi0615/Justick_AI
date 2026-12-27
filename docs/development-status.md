@@ -93,6 +93,7 @@ Same merge rule as above (squash, pinned to the PR head, all checks passed).
 | [#82](https://github.com/wjyi0615/Justick_AI/pull/82) | `ba21733` | A page file per crop and grade with its own title, and `sitemap.xml`, so detail addresses no longer answer 404 on Pages. Deployed in [run 51942263084](https://github.com/wjyi0615/Justick_AI/actions/runs/51942263084) |
 | [#84](https://github.com/wjyi0615/Justick_AI/pull/84) | `db5e08a` | Google Search Console ownership file. Deployed in [run 51947703209](https://github.com/wjyi0615/Justick_AI/actions/runs/51947703209) |
 | [#85](https://github.com/wjyi0615/Justick_AI/pull/85) | `92b0088` | Prices as plain HTML in the item pages and the home page, for search engines that do not run the app. Deployed in [run 51955613327](https://github.com/wjyi0615/Justick_AI/actions/runs/51955613327) (data through 2026-12-25) and checked on the live site |
+| [#88](https://github.com/wjyi0615/Justick_AI/pull/88) | `38b9893` | Announcements of the Ministry of Agriculture about the crops: collected daily into `policies.json` on `market-data`, a `/policy` page, and the latest two on the home and crop pages. Deployed in [run 52060506384](https://github.com/wjyi0615/Justick_AI/actions/runs/52060506384) (17 announcements, 2026-10-13 to 12-23) and checked on the live site. The [first run](https://github.com/wjyi0615/Justick_AI/actions/runs/52060293250) got a runner that cannot reach data.go.kr and handed over to a new one |
 
 Latest verified deploy: [run 49577928018](https://github.com/wjyi0615/Justick_AI/actions/runs/49577928018) at `5af49da` (scheduled; data through 2026-12-15, 54 crop-days fetched including the refetched week), site https://wjyi0615.github.io/Justick_AI/
 
@@ -111,7 +112,9 @@ Latest verified deploy: [run 49577928018](https://github.com/wjyi0615/Justick_AI
 
 - Alerts: the first scheduled run ([49577928018](https://github.com/wjyi0615/Justick_AI/actions/runs/49577928018)) and a manual watchdog ([49580740514](https://github.com/wjyi0615/Justick_AI/actions/runs/49580740514)) ran with every alert quiet; no issue opened yet.
 - Near-closure days left out of training and forecasts: in progress ([decision 0003](decisions/0003-near-closure-days.md)).
-- Later: automatic hold when live error stays above persistence, once enough live forecasts mature (see roadmap).
+- Automatic hold on live error: [#87](https://github.com/wjyi0615/Justick_AI/pull/87) is open and deliberately not merged. Replayed on the first nine as-of days, every rule that held anything would have made the site worse; run it again in mid-January 2027 and merge or close it then.
+- Live record: the "예측 실적" table still scores forecasts against near-closure days (2026-12-18, 0.06 t of lettuce), which training leaves out.
+- More crops: before adding them, show crops without a forecast (price only) and put the home page's data in one file (now three requests per crop). Announcement tagging already keeps overlapping names apart (배/배추, 고추/풋고추).
 - katSale returned `504 SERVICETIMEOUT_ERROR` for every settlement query from 2026-12-18 ~19:00 KST (probe on 2026-12-19: gateway answers, provider does not); runs kept deploying on stored data. Recovered; #70 closed on 2026-12-21.
 - Scheduled runs often start hours late; manual dispatch is still used.
 - MLflow store in S3 since #66: check the first upload and file size after the next training run; delete the `mlflow-data` branch only after the S3 store has run for a while (needs owner approval). Rotate the S3 key by 2027-03-18.
