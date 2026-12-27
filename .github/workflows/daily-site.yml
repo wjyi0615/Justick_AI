@@ -86,6 +86,11 @@ jobs:
         # Extra to the prices: without it the site keeps the announcements stored earlier.
         if: ${{ always() }}
         continue-on-error: true
+<<<<<<< HEAD
+=======
+        env:
+          MOFE_API_KEY: ${{ secrets.MOFE_API_KEY }}
+>>>>>>> feat/mofe-policies
         run: python -m app.ingest.policy --out market/policies.json
       - name: Record fetch outcome
         if: ${{ always() }}
