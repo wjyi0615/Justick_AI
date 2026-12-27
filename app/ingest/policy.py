@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+from collections import Counter
 from datetime import date, timedelta
 from email.utils import parsedate_to_datetime
 from pathlib import Path
@@ -25,25 +26,44 @@ CONTENT = "{http://purl.org/rss/1.0/modules/content/}encoded"
 KEEP = timedelta(days=365)
 SUMMARY_LENGTH = 150
 
-# Names that also occur inside other words; every other crop is matched by its name.
-WORDS = {
-    "cabbage": r"(?<!양)배추(?!김치)",
-    "greenonion": r"(?<![가-힣])대파",
-    "radish": r"(?<![가-힣])(?:(?:가을|겨울|봄|여름|월동)\s?)?무(?:(?=$|[\s·,ㆍ‧、)\]])|(?:와|는|가|를|의|도)(?![가-힣]))",
-}
-CROPS = {crop.key: re.compile(WORDS.get(crop.key, crop.name)) for crop in REGISTRY}
+# One-syllable names occur inside other words (무 in 업무), so they must stand alone.
+SEASONS = r"(?:(?:가을|겨울|봄|여름|월동|햇)\s?)?"
+ALONE = r"(?:(?=$|[\s·,ㆍ‧、)\]])|(?:와|과|는|은|가|이|를|을|의|도)(?![가-힣]))"
+# Names that also mean something else, or start in the middle of other words.
+SPECIAL_NAMES = {"대파": r"(?<![가-힣])대파", "사과": r"사과(?!드|했|하|문)(?=[·,ㆍ‧、]|\s?(?:생산|재배|농가|가격|수급|출하|열과))"}
+NOT_CROPS = ("배추김치",)
 PRODUCE = re.compile(r"농산물|농축산물|채소|수급|가격|물가|할인|할당관세|재해|우박|한파|폭염|호우")
 MARKET = re.compile(r"수급|가격안정|할인|할당관세|소비자물가")
 OTHER = re.compile(r"쌀|벼|한우|한돈|돼지|계란|(?<!농)축산|(?<!농축)수산|포도|사과|감귤")
 
 
+def crop_pattern(names: dict[str, str]) -> re.Pattern:
+    """One pattern for all crops, longest name first, so 양배추 is never also counted as 배추
+    however many crops are added. `names`: crop key to Korean name."""
+    def word(name: str) -> str:
+        if name in SPECIAL_NAMES:
+            return SPECIAL_NAMES[name]
+        return rf"(?<![가-힣]){SEASONS}{name}{ALONE}" if len(name) == 1 else name
+
+    longest_first = sorted(names.items(), key=lambda item: -len(item[1]))
+    return re.compile("|".join([*NOT_CROPS, *(f"(?P<{key}>{word(name)})" for key, name in longest_first)]))
+
+
+NAMES = {crop.key: crop.name for crop in REGISTRY}
+CROPS = crop_pattern(NAMES)
+
+
+def mentions(text: str, pattern: re.Pattern = CROPS) -> Counter:
+    return Counter(match.lastgroup for match in pattern.finditer(text) if match.lastgroup)
+
+
 def related_crops(title: str, text: str) -> list[str] | None:
     """Crop keys in site order; empty for produce as a whole; None when the site has no use for it."""
-    named = {key for key, word in CROPS.items() if word.search(title)}
+    named = set(mentions(title))
     if named or PRODUCE.search(title):
-        named |= {key for key, word in CROPS.items() if len(word.findall(text)) > 1}
+        named |= {key for key, count in mentions(text).items() if count > 1}
     if named:
-        return [key for key in CROPS if key in named]
+        return [key for key in NAMES if key in named]
     return [] if MARKET.search(title) and not OTHER.search(title) else None
 
 
