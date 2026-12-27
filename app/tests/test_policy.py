@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.backend.api import create_app
-from app.ingest.policy import merge, parse_feed, related_crops, summarize
+from app.ingest.policy import NAMES, crop_pattern, mentions, merge, parse_feed, related_crops, summarize
 
 FEED = """<?xml version="1.0" encoding="UTF-8"?>
 <rss xmlns:content="http://purl.org/rss/1.0/modules/content/" version="2.0"><channel><title>RSS</title>
@@ -58,3 +58,16 @@ def test_the_api_has_no_announcements_until_some_are_collected(tmp_path):
         assert client.get("/api/policies").json() == []
         (tmp_path / "policies.json").write_text('[{"title": "배추 대책"}]', encoding="utf-8")
         assert client.get("/api/policies").json() == [{"title": "배추 대책"}]
+
+
+# Crops the site may add later whose names overlap with today's or with everyday words.
+MORE = {name: name for name in ("배", "감", "파", "쪽파", "고추", "애호박", "호박", "사과")}
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("배추 수급안정 대책", {"배추"}), ("감자·감귤 가격", {"감자"}), ("물가 파급 효과", set()), ("풋고추 할인", {"풋고추"}),
+    ("쪽파와 대파", {"쪽파", "대파"}), ("애호박과 호박", {"애호박", "호박"}), ("장관, 늑장 대응 사과", set()),
+    ("사과·배 총 생산량", {"사과", "배"}), ("양배추, 배추", {"양배추", "배추"})])
+def test_adding_crops_does_not_mix_up_their_names(text, expected):
+    names = {f"c{i}": name for i, name in enumerate([*NAMES.values(), *MORE])}
+    assert {names[key] for key in mentions(text, crop_pattern(names))} == expected
