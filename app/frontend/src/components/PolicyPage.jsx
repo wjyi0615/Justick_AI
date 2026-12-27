@@ -47,12 +47,12 @@ export default function PolicyPage() {
           <h2><a href={policy.url} target="_blank" rel="noopener noreferrer">{policy.title}</a></h2>
           <p>{policy.summary}</p>
           <div className="policy-meta">
-            <span>{policy.crops.map(key => names[key]).filter(Boolean).join(' · ')}</span>
+            <span>{policy.crops.map(key => names[key]).filter(Boolean).join(' · ') || '농산물 전체'}</span>
             <a href={policy.url} target="_blank" rel="noopener noreferrer">{policy.ministry} 원문 보기</a>
           </div>
         </div>
       </li>)}
     </ul>
-    {policies.length > 0 && <p className="policy-source">출처: 각 부처 보도자료 (공공누리 제1유형, 출처표시). 요약은 보도자료 글의 일부이며, 신청 기간과 조건은 원문에서 확인하세요.</p>}
+    {policies.length > 0 && <p className="policy-source">출처: 농림축산식품부 보도자료 (공공누리 제1유형). 보도자료의 첫 문장을 보여 드려요. 기간과 조건은 원문에서 확인하세요.</p>}
   </main>;
 }

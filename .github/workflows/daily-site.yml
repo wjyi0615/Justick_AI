@@ -82,6 +82,11 @@ jobs:
           if [ -n "$START" ]; then args+=(--start "$START"); fi
           if [ -n "$END" ]; then args+=(--end "$END"); fi
           python -m app.ingest.kat_sale --out-dir market "${args[@]}"
+      - name: Fetch policy announcements
+        # Extra to the prices: without it the site keeps the announcements stored earlier.
+        if: ${{ always() }}
+        continue-on-error: true
+        run: python -m app.ingest.policy --out market/policies.json
       - name: Record fetch outcome
         if: ${{ always() }}
         run: python -m app.ops.alerts --record-ingest "${{ steps.ingest.outcome }}" --ingest-status market/ingest-status.json
@@ -140,7 +145,9 @@ jobs:
           cp dist/index.html dist/404.html
       - name: Export API responses
         if: ${{ steps.train.outcome == 'success' }}
-        run: python -m app.backend.export_static --db state/justick.db --out app/frontend/dist
+        run: |
+          if [ -f market/policies.json ]; then cp market/policies.json state/; fi
+          python -m app.backend.export_static --db state/justick.db --out app/frontend/dist
       - uses: actions/upload-pages-artifact@v3
         if: ${{ steps.train.outcome == 'success' }}
         with:

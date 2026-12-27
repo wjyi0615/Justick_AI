@@ -14,7 +14,7 @@ SERIES_QUERIES = ("period=daily&limit=2", "period=daily&limit=30",
 
 
 def frontend_urls() -> list[str]:
-    urls = ["/api/catalog"]
+    urls = ["/api/catalog", "/api/policies"]
     for crop, grade in trained_series():
         base = f"{crop}/{grade}"
         urls += [f"/api/series/{base}?{q}" for q in SERIES_QUERIES]

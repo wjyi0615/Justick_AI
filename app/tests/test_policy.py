@@ -1,0 +1,60 @@
+from datetime import date
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.backend.api import create_app
+from app.ingest.policy import merge, parse_feed, related_crops, summarize
+
+FEED = """<?xml version="1.0" encoding="UTF-8"?>
+<rss xmlns:content="http://purl.org/rss/1.0/modules/content/" version="2.0"><channel><title>RSS</title>
+<item><title>생산자·소비자와 함께  겨울철 채소류 수급안정 방안 논의</title>
+<link>https://www.mafra.go.kr/bbs/home/792/582667/artclView.do</link>
+<content:encoded><![CDATA[  농림축산식품부(장관 송미령, 이하 ‘농식품부’)는 12월 18일(금) 위원회를 개최하였다. 겨울철 배추·무 수급을 점검했다.
+배추는 추가로 비축하고 무는 생육을 관리한다. 양파도 살핀다. ]]></content:encoded>
+<pubDate>Mon, 21 Dec 2026 09:00:00 +0900</pubDate></item>
+<item><title>구제역이 추가 확인되어 방역관리 강화</title><link>https://www.mafra.go.kr/x</link>
+<content:encoded><![CDATA[ 업무를 강화한다. ]]></content:encoded><pubDate>Sat, 26 Dec 2026 14:44:36 +0900</pubDate></item>
+</channel></rss>"""
+
+
+# Real titles from the ministry's feed, October to December 2026.
+@pytest.mark.parametrize("title, text, expected", [
+    ("가을배추·무 풍작, 올해 김장은 부담 없이 ‘한 포기 더’ 담그세요!", "대파, 양파 양파", ["cabbage", "radish", "onion"]),
+    ("농식품부, 폭염·호우 등 피해농가에 재해복구비 지원", "양파 양배추 양파 양배추 배추", ["headcabbage", "onion"]),
+    ("산업 경쟁력 강화 및 민생 안정을 위해 내년도 할당관세 추진", "", []),
+    ("2026년 쌀 수급안정대책 마련", "벼 재배면적", None),
+    ("자동차·가전부터 한우·수산물까지...최대 50% 할인 정부", "배추 무", None),
+    ("2027년 농작물 준보험 신규 도입 및 보험 확대", "감자 감자", None),
+    ("농관원, 배추김치 원산지 표시 단속", "배추김치 배추김치", None),
+    ("담당 실무자 업무와 의무, 무상 무역", "", None)])
+def test_only_announcements_about_the_sites_crops_are_kept(title, text, expected):
+    assert related_crops(title, text) == expected
+
+
+def test_a_feed_item_becomes_an_announcement():
+    assert parse_feed(FEED, "농림축산식품부") == [{
+        "date": "2026-12-21", "title": "생산자·소비자와 함께 겨울철 채소류 수급안정 방안 논의",
+        "summary": "농림축산식품부는 12월 18일 위원회를 개최하였다.", "ministry": "농림축산식품부",
+        "url": "https://www.mafra.go.kr/bbs/home/792/582667/artclView.do", "crops": ["cabbage", "radish"]}]
+
+
+def test_a_long_opening_is_cut_between_words():
+    text = summarize("배추를 추가로 비축하고 " * 20)
+    assert len(text) <= 151 and text.endswith(" 배추를…")
+
+
+def test_merging_keeps_old_ones_first_dates_and_one_copy_of_a_repost():
+    policy = lambda url, day, title: {"url": url, "date": day, "title": title}
+    stored = [policy("a", "2026-12-01", "배추 대책"), policy("old", "2025-12-01", "지난해 대책")]
+    found = [policy("a", "2026-12-20", "배추 대책(수정)"), policy("b", "2026-12-10", "무 대책"),
+             policy("c", "2026-12-09", "‘무’ 대책")]
+    assert [(p["url"], p["date"]) for p in merge(stored, found, date(2026, 12, 27))] == [
+        ("b", "2026-12-10"), ("a", "2026-12-01")]
+
+
+def test_the_api_has_no_announcements_until_some_are_collected(tmp_path):
+    with TestClient(create_app(tmp_path / "justick.db")) as client:
+        assert client.get("/api/policies").json() == []
+        (tmp_path / "policies.json").write_text('[{"title": "배추 대책"}]', encoding="utf-8")
+        assert client.get("/api/policies").json() == [{"title": "배추 대책"}]

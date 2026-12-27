@@ -56,6 +56,12 @@ def create_app(db_path: Path):
                             for grade in BOTH if grade in published[crop.key]]}
                 for crop in REGISTRY if crop.key in published]
 
+    @app.get("/api/policies")
+    def policies():
+        """Government announcements collected by app/ingest/policy.py, newest first."""
+        path = db_path.with_name("policies.json")
+        return json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+
     @app.get("/api/series/{crop}/{grade}")
     def series(crop: Crop, grade: Grade, period: Period = "daily",
                limit: int = Query(90, ge=1, le=365)):

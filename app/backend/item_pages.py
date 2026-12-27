@@ -63,11 +63,20 @@ def item_content(name: str, unit: str, history: dict, report: dict, links: str) 
             + (_table(f"해마다 이맘때 가격 ({unit})", "연도", season[::-1]) if season else "") + links)
 
 
+def policy_content(policies: list[dict]) -> str:
+    listed = "".join(f'<li><h2><a href="{escape(p["url"])}">{escape(p["title"])}</a></h2>'
+                     f'<p>{p["date"]} {escape(p["ministry"])}. {escape(p["summary"])}</p></li>' for p in policies)
+    return f"<h1>농산물 정책 소식</h1><ul>{listed}</ul>"
+
+
 def item_page(index: str, url: str, name: str) -> str:
-    """The built index.html with this item's title, description and address. No prices here: link
-    previews are cached, so a price would stay on show long after it changed."""
-    title = f"{name} 도매가 · 딱대"  # Must match itemTitle in app/frontend/src/lib/api.js.
-    text = f"가락시장 {name} 도매가가 평소보다 비싼지 싼지, 해마다 이맘때 가격과 비교해 보세요. 매일 갱신해요."
+    """No prices in the head: link previews are cached, so a price would stay on show long after it changed."""
+    return _titled(index, url, f"{name} 도매가 · 딱대",  # Must match itemTitle in app/frontend/src/lib/api.js.
+                   f"가락시장 {name} 도매가가 평소보다 비싼지 싼지, 해마다 이맘때 가격과 비교해 보세요. 매일 갱신해요.")
+
+
+def _titled(index: str, url: str, title: str, text: str) -> str:
+    """The built index.html with this page's title, description and address."""
     for pattern, value in ((r"(<title>)[^<]*(</title>)", title),
                            (r'(<meta property="og:title" content=")[^"]*(")', title),
                            (r'(<meta name="description" content=")[^"]*(")', text),
@@ -99,9 +108,15 @@ def write_item_pages(catalog: list[dict], site: Path, load: Callable[[str], dict
         target.parent.mkdir(parents=True, exist_ok=True)
         page = item_page(index, home + path, name)
         target.write_text(_with_content(page, item_content(name, unit, history, report, links)), encoding="utf-8")
+    policies = load("/api/policies")
+    if policies:
+        page = _titled(index, home + "policy", "농산물 정책 소식 · 딱대",  # Must match PolicyPage.jsx.
+                       "배추·무·양파 등 가락시장 품목과 관련된 정부 발표를 품목별로 모았어요.")
+        (site / "policy.html").write_text(_with_content(page, policy_content(policies)), encoding="utf-8")
+        entries.append((home + "policy", policies[0]["date"]))
     (site / "index.html").write_text(_with_content(index, f"<h1>가락시장 농산물 도매가</h1>{links}"), encoding="utf-8")
     (site / "sitemap.xml").write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
         + "".join(f"<url><loc>{escape(url)}</loc><lastmod>{day}</lastmod></url>\n" for url, day in entries)
         + "</urlset>\n", encoding="utf-8")
-    return len(entries) - 1
+    return len(pages)
