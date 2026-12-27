@@ -18,9 +18,9 @@ jobs:
       - name: MOFE API
         env: {KEY: '${{ secrets.MOFE_API_KEY }}'}
         run: |
-          for fmt in 20261127 2026-11-27; do
-            a=$fmt; b=${fmt/1127/1227}; b=${b/11-27/12-27}
+          for fmt in 20261127; do
+            a=20261001; b=20261227
             curl -sS -G --connect-timeout 10 --max-time 60 -o r.json -w "ROW mofe $fmt http=%{http_code}\n" https://apis.data.go.kr/1053000/brief/list \
-              --data-urlencode "serviceKey=$KEY" -d start_date=$a -d end_date=$b -d page_no=1 -d page_unit=100 -d result_type=json || true
+              --data-urlencode "serviceKey=$KEY" -d start_date=$a -d end_date=$b -d page_no=1 -d page_unit=500 -d result_type=json || true
             python show.py
           done
