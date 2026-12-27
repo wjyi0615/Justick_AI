@@ -6,6 +6,9 @@
 }
 .navbar-brand { padding: .3125rem 0; margin-right: 1rem; }
 .navbar-logo { display: block; height: 40px; width: auto; }
+.navbar-link { margin-right: auto; padding: 8px; font-size: 15px; color: #333; }
+.navbar-link:hover, .navbar-link[aria-current] { color: #1d7a00; }
+.navbar-link[aria-current] { font-weight: 700; }
 .navbar-toggle { display: none; padding: .25rem .75rem; line-height: 1; background: transparent; border: 1px solid rgba(0, 0, 0, .15); border-radius: .375rem; }
 .navbar-search { display: flex; justify-content: flex-end; flex-grow: 1; }
 .nav-search-row { display: flex; }

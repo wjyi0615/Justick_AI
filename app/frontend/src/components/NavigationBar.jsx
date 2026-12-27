@@ -14,6 +14,7 @@ export default function NavigationBar() {
           background that, scaled up, stuck out below the bar as a white box. */}
       <img src={asset('icons/logo-wordmark.png')} alt="딱대 로고" className="navbar-logo" />
     </Link>
+    <Link to="/policy" className="navbar-link" aria-current={pathname === '/policy' ? 'page' : undefined}>정책 소식</Link>
     {pathname !== '/' && <>
       {/* Phones fold the search into a menu; wider screens show it in the bar. */}
       <button type="button" className="navbar-toggle" aria-label="검색 메뉴" aria-controls="navbarSearch" aria-expanded={open} onClick={() => setOpen(o => !o)}>
