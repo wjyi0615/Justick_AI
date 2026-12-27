@@ -39,11 +39,13 @@ export default function PriceSummary({ item, grade, recent }) {
   const rows = recent.data || [];
   const [before, latest] = [rows.at(-2), rows.at(-1)];
   const gap = usualGap(report);
+  // The big price is one day's; the comparison uses five, so both are named.
   return <section className="price-summary" aria-label="가격 요약">
     <div className="price-now">
       <div className="price-value">{recent.loading ? '조회 중' : money(latest?.price)} <small>{item.unit}</small></div>
-      {report?.usual != null && <div className={`price-usual ${gap.kind}`}>{gap.text || '평소와 비슷해요'}</div>}
+      {report?.usual != null && <div className={`price-usual ${gap.kind}`}>최근 5일은 {gap.text || '평소와 비슷해요'}</div>}
       <dl>
+        {report?.now != null && <div><dt>최근 5일 가격</dt><dd>{money(report.now)}</dd></div>}
         <div><dt>{isPreviousDay(rows) ? '전일대비' : '이전 관측대비'}</dt><dd><Change now={latest?.price} before={before?.price} unit="원" /></dd></div>
         <div><dt>{grades[grade]} 등급 반입량</dt><dd>{number(latest?.intake)}{source.intakeUnit.startsWith('톤') ? '톤' : ''} <Change now={latest?.intake} before={before?.intake} /></dd></div>
       </dl>

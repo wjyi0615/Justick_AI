@@ -32,6 +32,13 @@ def with_usual_intake(rows: list[dict]) -> list[dict]:
     return rows
 
 
+def closed_days(db) -> set[str]:
+    """Near-closure days: their prices come from a few trades, so nothing is compared with them."""
+    totals = pd.read_sql("SELECT date,SUM(intake) AS intake FROM prices GROUP BY date ORDER BY date", db,
+                         index_col="date")["intake"]
+    return set(closure_days(totals))
+
+
 def create_app(db_path: Path):
     initialize(db_path)
     app = FastAPI(title="Justick historical forecasting demo", version="0.1.0")
@@ -94,11 +101,10 @@ def create_app(db_path: Path):
     @app.get("/api/usual/{crop}/{grade}")
     def usual(crop: Crop, grade: Grade):
         with closing(connect(db_path)) as db:
-            totals = pd.read_sql("SELECT date,SUM(intake) AS intake FROM prices GROUP BY date ORDER BY date", db,
-                                 parse_dates=["date"], index_col="date")["intake"]
+            closed = closed_days(db)
             prices = pd.read_sql("SELECT date,price FROM prices WHERE crop=? AND grade=? ORDER BY date", db,
                                  params=(crop, grade), parse_dates=["date"], index_col="date")["price"]
-        return usual_report(prices[~prices.index.isin(closure_days(totals))])
+        return usual_report(prices[~prices.index.isin(pd.to_datetime(sorted(closed)))])
 
     @app.get("/api/forecast/{crop}/{grade}")
     def forecast(crop: Crop, grade: Grade):
@@ -140,6 +146,10 @@ def create_app(db_path: Path):
                 FROM backtest WHERE crop=? AND grade=?""", db, params=(crop, grade))
             prices = pd.read_sql("SELECT date,price FROM prices WHERE crop=? AND grade=? ORDER BY date", db,
                                  params=(crop, grade))
+            closed = closed_days(db)
+        # As in training and the backtest, a near-closure day is neither a result nor part of the trend.
+        live.loc[live["target_date"].isin(closed), "actual"] = None
+        prices = prices[~prices["date"].isin(closed)]
         # Same trend as the backtest: the change over the seven observations before the as-of day.
         trend = dict(zip(prices["date"], prices["price"] - prices["price"].shift(7)))
         live["trend"] = live["as_of"].map(trend)

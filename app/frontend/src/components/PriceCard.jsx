@@ -26,7 +26,7 @@ export default function PriceCard({ item, grade, rows = [], forecast, usual, err
         {isThin(latest) && <span className="card-thin">거래 적음</span>}
       </>}
     </div>
-    {gap.text && <div className={`card-usual ${gap.kind}`}>{gap.text}</div>}
+    {gap.text && <div className="price-diff"><div className="diff-label">최근 5일</div><div className={`card-usual ${gap.kind}`}>{gap.text}</div></div>}
     {ahead && <div className="card-forecast">
       {ahead.withheld
         // Shown as text, not a tooltip: tooltips need a hover that phones don't have.
