@@ -1,10 +1,18 @@
 :root { --navbar-height: 64px; }
+/* Two files, made by app/frontend/fonts.py: the second holds the characters ordinary text uses and
+   goes first in lookup; the first, ten times its size, is fetched only when a page has a rare one. */
 @font-face {
   font-family: 'NotoSansKR';
-  src: url('/fonts/NotoSansKR-Medium.ttf') format('truetype');
+  src: url('/fonts/NotoSansKR-Medium-rest.woff2') format('woff2');
   font-weight: 500;
-  font-style: normal;
   font-display: swap;
+}
+@font-face {
+  font-family: 'NotoSansKR';
+  src: url('/fonts/NotoSansKR-Medium-core.woff2') format('woff2');
+  font-weight: 500;
+  font-display: swap;
+  unicode-range: U+20-FF, U+2000-27FF, U+3000-301F, U+AC00-D7A3;
 }
 * { font-family: 'NotoSansKR', sans-serif; margin: 0; padding: 0; box-sizing: border-box; }
 body { margin: 0; background: white; color: #212529; font-size: 1rem; line-height: 1.5; -webkit-text-size-adjust: 100%; }
