@@ -8,24 +8,20 @@ jobs:
   probe:
     strategy:
       fail-fast: false
-      matrix: {runner: [1, 2, 3, 4]}
+      matrix: {runner: [1, 2, 3, 4, 5, 6]}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: '3.11'}
       - run: pip install -q -r app/requirements.txt
-      - name: MAFRA feed
-        if: ${{ always() }}
-        run: |
-          curl -sS -o /dev/null -w 'mafra http=%{http_code} connect=%{time_connect}s total=%{time_total}s\n' --max-time 60 'https://www.mafra.go.kr/bbs/home/792/rssList.do?row=300' || true
-          python -m app.ingest.policy --out p.json
-          python -c "import json;[print(p['date'],p['crops'],p['title'][:50]) for p in json.load(open('p.json'))]"
+      - name: MAFRA reach
+        run: "curl -sS -o /dev/null -w 'mafra http=%{http_code}\\n' --connect-timeout 10 --max-time 40 'https://www.mafra.go.kr/bbs/home/792/rssList.do?row=5' || true"
       - name: MOFE API
-        if: ${{ always() && matrix.runner == 1 }}
+        if: ${{ always() }}
         env: {KEY: '${{ secrets.DATA_GO_KR_KEY }}'}
         run: |
-          curl -sS -G --max-time 60 -o r.json -w 'mofe http=%{http_code}\n' https://apis.data.go.kr/1053000/brief/list \
+          curl -sS -G --connect-timeout 10 --max-time 60 -o r.json -w 'mofe http=%{http_code}\n' https://apis.data.go.kr/1053000/brief/list \
             --data-urlencode "serviceKey=$KEY" -d start_date=20261130 -d end_date=20261227 -d page_no=1 -d page_unit=100 -d result_type=json || true
           python - <<'P'
           import json,re
@@ -39,5 +35,5 @@ jobs:
           items=items if isinstance(items,list) else [items]
           for i in items:
               i=i.get('item',i); print(i.get('itemId'),i.get('registDate'),i.get('groupCode'),len(i.get('contents') or ''),(i.get('title') or '')[:70])
-          print(json.dumps(items[0],ensure_ascii=False)[:2500])
+          for i in items[:3]: print(json.dumps(i,ensure_ascii=False)[:1800])
           P
