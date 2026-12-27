@@ -4,11 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.backend.api import create_app
-<<<<<<< HEAD
-from app.ingest.policy import NAMES, crop_pattern, mentions, merge, parse_feed, related_crops, summarize
-=======
 from app.ingest.policy import NAMES, crop_pattern, mentions, merge, parse_mafra, parse_mofe, related_crops, summarize
->>>>>>> feat/mofe-policies
 
 FEED = """<?xml version="1.0" encoding="UTF-8"?>
 <rss xmlns:content="http://purl.org/rss/1.0/modules/content/" version="2.0"><channel><title>RSS</title>
@@ -37,11 +33,7 @@ def test_only_announcements_about_the_sites_crops_are_kept(title, text, expected
 
 
 def test_a_feed_item_becomes_an_announcement():
-<<<<<<< HEAD
-    assert parse_feed(FEED, "농림축산식품부") == [{
-=======
     assert parse_mafra(FEED) == [{
->>>>>>> feat/mofe-policies
         "date": "2026-12-21", "title": "생산자·소비자와 함께 겨울철 채소류 수급안정 방안 논의",
         "summary": "농림축산식품부는 12월 18일 위원회를 개최하였다.", "ministry": "농림축산식품부",
         "url": "https://www.mafra.go.kr/bbs/home/792/582667/artclView.do", "crops": ["cabbage", "radish"]}]
@@ -79,8 +71,6 @@ MORE = {name: name for name in ("배", "감", "파", "쪽파", "고추", "애호
 def test_adding_crops_does_not_mix_up_their_names(text, expected):
     names = {f"c{i}": name for i, name in enumerate([*NAMES.values(), *MORE])}
     assert {names[key] for key in mentions(text, crop_pattern(names))} == expected
-<<<<<<< HEAD
-=======
 
 
 # As the API answers: quotes inside the title are not escaped.
@@ -111,4 +101,3 @@ def test_a_monthly_meeting_is_not_taken_for_a_repost():
     meeting = lambda url, day: {"url": url, "date": day, "title": "물가관계차관회의 개최"}
     found = [meeting("dec", "2026-12-02"), meeting("nov", "2026-11-03"), meeting("nov-again", "2026-11-02")]
     assert [p["url"] for p in merge([], found, date(2026, 12, 27))] == ["dec", "nov"]
->>>>>>> feat/mofe-policies
