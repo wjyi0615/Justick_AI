@@ -1,0 +1,43 @@
+name: Policy source probe
+on:
+  push:
+    branches: [probe/policy-sources]
+permissions:
+  contents: read
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix: {runner: [1, 2, 3, 4]}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - run: pip install -q -r app/requirements.txt
+      - name: MAFRA feed
+        if: ${{ always() }}
+        run: |
+          curl -sS -o /dev/null -w 'mafra http=%{http_code} connect=%{time_connect}s total=%{time_total}s\n' --max-time 60 'https://www.mafra.go.kr/bbs/home/792/rssList.do?row=300' || true
+          python -m app.ingest.policy --out p.json
+          python -c "import json;[print(p['date'],p['crops'],p['title'][:50]) for p in json.load(open('p.json'))]"
+      - name: MOFE API
+        if: ${{ always() && matrix.runner == 1 }}
+        env: {KEY: '${{ secrets.DATA_GO_KR_KEY }}'}
+        run: |
+          curl -sS -G --max-time 60 -o r.json -w 'mofe http=%{http_code}\n' https://apis.data.go.kr/1053000/brief/list \
+            --data-urlencode "serviceKey=$KEY" -d start_date=20261130 -d end_date=20261227 -d page_no=1 -d page_unit=100 -d result_type=json || true
+          python - <<'P'
+          import json,re
+          t=open('r.json',encoding='utf-8').read()
+          try: d=json.loads(t)
+          except Exception: print('not json:',t[:600]); raise SystemExit
+          r=d.get('result') or d.get('response',{}).get('result') or d
+          print({k:v for k,v in r.items() if k!='items'} if isinstance(r,dict) else str(r)[:500])
+          items=r.get('items') or {}
+          items=items.get('item',items) if isinstance(items,dict) else items
+          items=items if isinstance(items,list) else [items]
+          for i in items:
+              i=i.get('item',i); print(i.get('itemId'),i.get('registDate'),i.get('groupCode'),len(i.get('contents') or ''),(i.get('title') or '')[:70])
+          print(json.dumps(items[0],ensure_ascii=False)[:2500])
+          P
