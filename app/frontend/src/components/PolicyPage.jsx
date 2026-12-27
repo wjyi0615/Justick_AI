@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import React from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { detailPath, useCatalog } from '../data/produce';
 import { asset, money, usualGap, useRequest, useTitle } from '../lib/api';
 import RequestState from './RequestState';
@@ -21,7 +21,8 @@ function PriceNow({ item }) {
 
 export default function PolicyPage() {
   useTitle('농산물 정책 소식 · 딱대');
-  const [picked, setPicked] = useState('');
+  const [params, setParams] = useSearchParams();
+  const picked = params.get('crop') || '';
   const catalog = useCatalog();
   const request = useRequest('/api/policies');
   const policies = request.data || [];
@@ -34,7 +35,7 @@ export default function PolicyPage() {
     <p className="policy-intro">딱대에 있는 품목과 관련된 정부 발표를 모았어요.</p>
     <RequestState request={request} empty={request.data && !policies.length} />
     {crops.length > 0 && <div className="crop-groups" role="group" aria-label="품목">
-      {[{ key: '', name: '전체' }, ...crops].map(crop => <button type="button" key={crop.key} aria-pressed={(item?.key || '') === crop.key} onClick={() => setPicked(crop.key)}>
+      {[{ key: '', name: '전체' }, ...crops].map(crop => <button type="button" key={crop.key} aria-pressed={(item?.key || '') === crop.key} onClick={() => setParams(crop.key ? { crop: crop.key } : {}, { replace: true })}>
         {crop.name} <span>{policies.filter(policy => !crop.key || policy.crops.includes(crop.key)).length}</span>
       </button>)}
     </div>}
