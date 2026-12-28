@@ -1,6 +1,6 @@
 // Visit counts at GoatCounter: the page, where the visitor came from, the browser and the country.
-// No cookies. The part before .goatcounter.com goes here; empty means nothing is loaded or sent.
-const CODE = '';
+// No cookies. CODE is the part before .goatcounter.com; empty means nothing is loaded or sent.
+const CODE = 'justick';
 
 let loading;
 

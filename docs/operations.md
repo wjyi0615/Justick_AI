@@ -34,7 +34,7 @@ python -m app.backend.batch --source-dir app-state/market \
 
 검색 등록: `app/frontend/public/google3d920e2ef7ea9b71.html`은 Google Search Console 소유권 확인 파일입니다. 지우면 확인이 풀립니다. 사이트맵은 배포할 때마다 `sitemap.xml`로 새로 만듭니다.
 
-방문 통계: `app/frontend/src/lib/visits.js`의 `CODE`에 GoatCounter 사이트 코드를 넣으면 페이지별 방문과 유입 경로를 셉니다. 비어 있으면 아무것도 보내지 않습니다. 내 방문을 빼려면 쓰는 브라우저마다 사이트 주소 뒤에 `#toggle-goatcounter`를 붙여 한 번 엽니다. 다시 열면 풀립니다.
+방문 통계: `app/frontend/src/lib/visits.js`가 페이지별 방문과 유입 경로를 GoatCounter(`justick.goatcounter.com`)로 보냅니다. `CODE`가 비어 있으면 아무것도 보내지 않습니다. 내 방문을 빼려면 쓰는 브라우저마다 사이트 주소 뒤에 `#toggle-goatcounter`를 붙여 한 번 엽니다. 다시 열면 풀립니다.
 
 ## 실행 메타데이터 (MLflow)
 
