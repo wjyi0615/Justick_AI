@@ -110,9 +110,8 @@ export const publishedForecasts = forecast => (forecast?.forecasts || []).filter
 
 // The 7-day forecast is shown only when the promotion gate published a model for
 // that horizon; when persistence was published, the card says it is withheld.
-// When the latest day traded thin (5 t against a usual ~800 t), its price is
-// mostly noise, so the change is measured from the observation before it.
-// Only one day is skipped: a run of thin days is a real supply drop, not noise.
+// The change is measured from the latest price, the one shown beside it, also on a thin
+// day: from any other day, a forecast below the price on screen could read as a rise.
 export function weekAhead(forecast, rows = []) {
   if (!forecast) return null;
   if (isWithheld(forecast, 7)) {
@@ -121,6 +120,5 @@ export function weekAhead(forecast, rows = []) {
   }
   const point = forecast.forecasts?.find(item => item.horizon === 7);
   if (!point) return null;
-  const reference = isThin(rows.at(-1)) && rows.length > 1 ? rows.at(-2) : rows.at(-1);
-  return { ...point, reference, skippedThin: reference !== rows.at(-1), delta: change(point.price, reference?.price) };
+  return { ...point, delta: change(point.price, rows.at(-1)?.price) };
 }
