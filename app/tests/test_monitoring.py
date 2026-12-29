@@ -133,3 +133,17 @@ def test_batch_appends_to_the_forecast_log(tmp_path):
     assert {b["block"] for b in report["blocks"]} == {"1-7", "14", "28"}
     assert all(b["backtest"]["n"] > 0 for b in report["blocks"])
     assert report["live"]["pending"] > 0
+
+
+def test_a_near_closure_day_is_not_a_result(tmp_path, candidates):
+    days = pd.date_range("2026-12-01", "2026-12-12")
+    # 12/11 traded a hundredth of the usual volume at a price nobody else paid.
+    series = pd.DataFrame({"date": days, "avg_price": [150.0] * 10 + [900.0, 160.0], "intake": [10.0] * 10 + [0.1, 10.0]})
+    meta = {**SELECTED, "as_of": "2026-12-12", "model": "test", "dataset_sha256": "x", "evaluation": [],
+            "blocks": [[1], [14]]}
+    forecast = pd.DataFrame({"year": [2026], "month": [12], "day": [13], "avg_price": [161], "horizon_days": [1]})
+    path = tmp_path / "demo.db"
+    publish(path, [(series, meta, forecast, backtest_rows(candidates, SELECTED))], log_rows(SERIES, candidates, SELECTED))
+    with TestClient(create_app(path)) as client:
+        report = client.get("/api/performance/cabbage/HIGH").json()
+    assert report["live"]["matured"] == 0 and report["recent"] == []

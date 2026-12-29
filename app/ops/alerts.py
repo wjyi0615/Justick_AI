@@ -48,11 +48,17 @@ def evaluate(outcomes: dict[str, str] | None = None, quality: dict | None = None
              hours_since_success: float | None = None, ingest: dict | None = None) -> dict[str, Alert]:
     alerts = {}
     if outcomes is not None:
-        # A failed fetch does not stop the run (it trains on stored data), so it is judged by `ingest`.
-        failed = [step for step, outcome in outcomes.items() if outcome == "failure" and step != "ingest"]
+        # Neither stops the run: a failed fetch is judged by `ingest`, the experiment store below.
+        failed = [step for step, outcome in outcomes.items()
+                  if outcome == "failure" and step not in ("ingest", "mlflow")]
         lines = [f"- `{step}`: {outcome}" for step, outcome in outcomes.items()]
         alerts["pipeline-failed"] = Alert("pipeline-failed", bool(failed), "[알림] 일일 실행 실패",
                                           "단계별 결과:\n" + "\n".join(lines))
+        if outcomes.get("mlflow") in ("success", "failure"):
+            alerts["mlflow-failed"] = Alert(
+                "mlflow-failed", outcomes["mlflow"] == "failure", "[알림] 실험 기록 저장 실패",
+                f"MLflow 기록을 S3에서 받거나 올린 결과: {outcomes['mlflow']}.\n\n학습과 배포는 계속하지만 실패한 실행의 "
+                "실험 기록은 남지 않습니다. AWS 플랜 만료, IAM 사용자 키, 버킷을 확인하세요.")
     if ingest is not None:
         alerts["ingest-failed"] = Alert(
             "ingest-failed", ingest["consecutive_failures"] >= INGEST_FAILURES, "[알림] 가락시장 수집 실패",

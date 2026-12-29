@@ -60,7 +60,7 @@ export default function MainPage() {
         </div>}
         {!catalog.items && <RequestState request={{ ...catalog, loading: !catalog.error }} />}
         {failed && <div className="market-error" role="alert">일부 가격을 불러오지 못했습니다. <button onClick={() => setAttempt(n => n + 1)}>다시 시도</button></div>}
-        {priced.length > 0 && <div className="change-basis">등락: {priced.every(result => isPreviousDay(result.value)) ? '전일대비' : '이전 관측대비'}</div>}
+        {priced.length > 0 && <div className="change-basis">등락: {priced.every(result => isPreviousDay(result.value)) ? '전일대비' : '이전 관측대비'} · 평소 비교: 최근 5일 가격</div>}
         <div className="card-grid" aria-label="농산물 가격 목록">
           {shown.map((item, index) => (!group || item.group === group) && <PriceCard key={item.key} item={item} grade={grade} rows={results?.[index].value} forecast={market.grade === grade ? market.forecasts?.[index].value : undefined} usual={market.grade === grade ? market.usual?.[index].value : undefined} error={results?.[index].status === 'rejected'} loading={!results} />)}
         </div>
