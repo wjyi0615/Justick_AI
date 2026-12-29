@@ -12,10 +12,11 @@
   background-color: #f5f5f5; border: 1px solid #f5f5f5; padding: 40px 24px 24px; border-radius: 16px;
   max-width: min(100%, calc((192px + 13px) * 4 + 48px)); position: relative; flex: 1 1 560px; min-width: 0;
 }
-.title-row { display: flex; align-items: center; gap: 24px; margin-bottom: 24px; flex-wrap: nowrap; white-space: nowrap; }
+.title-row { display: flex; align-items: center; gap: 24px; margin-bottom: 24px; flex-wrap: wrap; white-space: nowrap; }
 .market-title { margin: 0; line-height: 1.5; font-size: 35px; font-weight: bold; white-space: nowrap; }
-.price-date { font-size: 14px; color: #888; white-space: nowrap; position: absolute; top: 80px; right: 16px; }
+.price-date { font-size: 14px; color: #666; white-space: nowrap; margin-left: auto; align-self: flex-end; }
 /* Cards wrap into as many columns as fit, so none are cut off at the edge. */
+.change-basis { display: none; }
 .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 16px; }
 
 .side-box {
@@ -41,25 +42,29 @@
 @media (max-width: 900px) {
   .title-row { gap: 12px; flex-wrap: wrap; }
   .market-title { font-size: 24px; }
-  .price-date { position: static; flex-basis: 100%; font-size: 12px; }
+  .price-date { flex-basis: 100%; font-size: 12px; }
 }
 @media (max-width: 768px) {
   .intro-title1 { font-size: 24px; }
   .intro-title2 { font-size: 20px; }
   .intro-search-input { font-size: 14px; max-width: 50%; }
 }
+/* Phones: a short header, then one row per crop (PriceCard.css), so prices start on the first screen. */
 @media (max-width: 600px) {
-  .main-page { padding: 24px 16px; }
-  .intro { margin-top: 8px; margin-bottom: 12px; }
-  .intro-search-input { margin-top: 24px; margin-bottom: 20px; }
-  .market-title { font-size: 18px; }
-  .card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .main-page { padding: 16px 16px 24px; }
+  .intro { margin: 0 0 12px; }
+  .intro-title2 { display: none; }
+  .intro-title1 { font-size: 18px; }
+  .intro-search-input { margin: 8px 0 0; height: 44px; padding: 0 20px; max-width: 100%; font-size: 16px; }
+  .market-box { flex-basis: 100%; max-width: 100%; padding: 16px 0 0; background: none; border: 0; }
+  .title-row { gap: 10px; margin-bottom: 10px; }
+  .market-box .market-grade, .market-title { font-size: 18px; }
+  .price-date { flex-basis: auto; }
+  .market-box .crop-groups { flex-wrap: nowrap; gap: 6px; margin-bottom: 8px; overflow-x: auto; }
+  .market-box .crop-groups button { flex: none; padding: 6px 11px; }
+  .change-basis { display: block; margin-bottom: 4px; text-align: right; font-size: 12px; color: #666; }
+  .card-grid { display: block; border-top: 1px solid #ddd; }
   .side-box { min-width: 0; width: 100%; gap: 14px; padding: 16px; }
   .weather-box .weather-icon { margin-left: 8px; width: 80px; height: 80px; }
   .auction-box .bottom-text-box { margin-left: 0; }
-}
-@media (max-width: 520px) {
-  .intro-title1 { font-size: 20px; }
-  .intro-title2 { font-size: 18px; }
-  .intro-search-input { font-size: 13px; max-width: 90%; }
 }

@@ -28,7 +28,7 @@ function Detail({ item, grade }) {
   return <div className="detail-page">
     <h1 className="detail-title"><img className="detail-icon" src={asset(`icons/${item.name}컬.png`)} alt="" width="44" height="44" /><span className="highlight">{item.name}({grades[grade]}) 거래 가격</span>{' '}<span className="normal">바로 보기</span></h1>
     <div className="detail-grade"><label>등급 <select aria-label="등급" value={grade} onChange={e => navigate(detailPath(item, e.target.value))}>{Object.entries(grades).filter(([key]) => hasGrade(item, key)).map(([key, label]) => <option key={key} value={key}>{label} 등급</option>)}</select></label></div>
-    <PriceSummary item={item} grade={grade} recent={recent} />
+    <PriceSummary item={item} grade={grade} recent={recent} forecast={forecast.data} history={history.data} />
     <PolicyStrip item={item} />
     {recent.error && <RequestState request={recent} />}
     <div className="graph-section">

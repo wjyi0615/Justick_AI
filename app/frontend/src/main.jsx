@@ -8,10 +8,11 @@ const DetailPage = lazy(() => import('./components/DetailPage'));
 const PolicyPage = lazy(() => import('./components/PolicyPage'));
 import './style.css';
 import { source } from './data/source';
+import { countVisit } from './lib/visits';
 
 function App() {
   const { pathname } = useLocation();
-  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+  useEffect(() => { window.scrollTo(0, 0); countVisit(pathname); }, [pathname]);
   return <>
     <NavigationBar />
     <div className="page-content"><Routes>

@@ -11,13 +11,32 @@
 .price-card .price-diff { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
 .price-card .diff-label { font-size: 13px; color: #444; }
 .price-card .diff-value { font-size: 14px; font-weight: bold; }
+/* The forecast price starts its own line, with "(12/15 대비 +29.5%)" beside it or, when the card is
+   too narrow for both, under it. */
+.price-card .card-forecast strong::before { content: '\A'; white-space: pre; }
+.price-card .card-forecast .nowrap + .nowrap { display: inline-block; white-space: normal; word-break: keep-all; }
 .price-card .card-usual { font-size: 13px; font-weight: 700; line-height: 1.3; padding: 4px 8px; border-radius: 6px; white-space: nowrap; }
 .price-card .card-usual.up { color: #b91c1c; background: #fef2f2; }
 .price-card .card-usual.down { color: #1d4ed8; background: #eff6ff; }
+/* Phones: one row per crop, from the same markup. The main page says once what the change is
+   measured against, so the rows leave it out. */
 @media (max-width: 600px) {
-  .price-card { padding: 12px; }
-  .price-card .item-price { font-size: 18px; }
-  .price-card .card-usual { font-size: 12px; padding: 4px 6px; }
-  /* A narrow card wraps the forecast's "(12/15 대비 +29.5%)" instead of cutting it off. */
-  .price-card .card-forecast .nowrap + .nowrap { white-space: normal; }
+  .price-card {
+    display: grid; grid-template-columns: auto auto 1fr auto; gap: 3px 0; align-items: center;
+    padding: 11px 2px; border: 0; border-bottom: 1px solid #e8e8e8; border-radius: 0;
+  }
+  .price-card:hover { box-shadow: none; }
+  .price-card .item-info, .price-card .price-diff { display: contents; }
+  .price-card .card-icon { position: static; grid-area: 1 / 1 / 3 / 2; width: 32px; height: 32px; margin-right: 10px; }
+  .price-card .item-name { grid-area: 1 / 2; font-size: 16px; line-height: 1.4; }
+  .price-card .item-unit { font-size: 12px; margin-left: 2px; }
+  .price-card .card-thin { grid-area: 1 / 3; justify-self: start; margin-left: 6px; }
+  .price-card .item-price { grid-area: 1 / 4; text-align: right; font-size: 17px; line-height: 1.4; }
+  .price-card .card-usual { grid-area: 2 / 2 / 3 / 4; justify-self: start; font-size: 12px; padding: 1px 6px; }
+  .price-card .diff-value, .price-card .diff-label { grid-area: 2 / 4; text-align: right; font-size: 13px; line-height: 1.4; white-space: nowrap; }
+  .price-card .sparkline, .price-card .diff-basis { display: none; }
+  .price-card .card-forecast { grid-area: 3 / 2 / 4 / 5; padding: 0; border: 0; }
+  .price-card .card-forecast strong::before { content: none; }
+  .price-card .card-forecast .nowrap + .nowrap { display: inline; }
+  .price-card .card-forecast .withheld-reason { display: inline; margin-left: 6px; }
 }

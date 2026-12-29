@@ -27,7 +27,7 @@
   .policy-price { flex-wrap: wrap; }
   .policy-price b { flex-basis: 100%; padding-left: 52px; }
 }
-.policy-strip { display: flex; align-items: center; gap: 24px; max-width: 1200px; margin: 0 auto 24px; padding: 16px 24px; background: #eef8ea; border-radius: 16px; }
+.policy-strip { display: flex; align-items: center; gap: 24px; max-width: 1300px; margin: 0 auto 24px; padding: 16px 24px; background: #eef8ea; border-radius: 16px; }
 .policy-strip > strong { flex: none; font-size: 18px; font-weight: 700; color: #1d7a00; }
 .policy-strip ul { flex: 1; min-width: 0; list-style: none; }
 .policy-strip li { display: flex; align-items: baseline; gap: 12px; line-height: 28px; }
@@ -35,6 +35,8 @@
 .policy-strip li a:hover { text-decoration: underline; }
 .policy-strip time { flex: none; font-size: 13px; color: #555; }
 .policy-strip > a { flex: none; font-size: 14px; color: #1d7a00; text-decoration: underline; }
+/* Below this width the side boxes on the home page drop under the prices, which are 868px wide at most. */
+@media (max-width: 1055px) { .policy-strip { max-width: 868px; } }
 .detail-page .policy-strip { max-width: 932px; margin: 28px auto 0; }
 @media (max-width: 600px) {
   .policy-strip, .detail-page .policy-strip { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; margin-bottom: 16px; padding: 14px 16px; }
