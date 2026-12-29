@@ -95,7 +95,7 @@ Same merge rule as above (squash, pinned to the PR head, all checks passed).
 | [#85](https://github.com/wjyi0615/Justick_AI/pull/85) | `92b0088` | Prices as plain HTML in the item pages and the home page, for search engines that do not run the app. Deployed in [run 51955613327](https://github.com/wjyi0615/Justick_AI/actions/runs/51955613327) (data through 2026-12-25) and checked on the live site |
 | [#88](https://github.com/wjyi0615/Justick_AI/pull/88) | `38b9893` | Announcements of the Ministry of Agriculture about the crops: collected daily into `policies.json` on `market-data`, a `/policy` page, and the latest two on the home and crop pages. Deployed in [run 52060506384](https://github.com/wjyi0615/Justick_AI/actions/runs/52060506384) (17 announcements, 2026-10-13 to 12-23) and checked on the live site. The [first run](https://github.com/wjyi0615/Justick_AI/actions/runs/52060293250) got a runner that cannot reach data.go.kr and handed over to a new one |
 | [#92](https://github.com/wjyi0615/Justick_AI/pull/92) | `1fd3618` | Home page: nothing overflows or misaligns between phone and desktop widths |
-| [#93](https://github.com/wjyi0615/Justick_AI/pull/93) | `316c7ab` | Phones show crops as a one-row list |
+| [#93](https://github.com/wjyi0615/Justick_AI/pull/93) | `e76a380` | Phones show crops as a one-row list |
 | [#94](https://github.com/wjyi0615/Justick_AI/pull/94) | `691f170` | Font as WOFF2, 6.2 MB → 0.2 MB (`app/frontend/fonts.py`) |
 | [#95](https://github.com/wjyi0615/Justick_AI/pull/95) | `316c7ab` | 7-day forecast at the top of the crop page; a forecast's change is measured from the latest price |
 | [#96](https://github.com/wjyi0615/Justick_AI/pull/96) | `2316235` | Visit counts at GoatCounter (`justick`), no cookies |
