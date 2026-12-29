@@ -53,6 +53,6 @@ export default function PolicyPage() {
         </div>
       </li>)}
     </ul>
-    {policies.length > 0 && <p className="policy-source">출처: 농림축산식품부 보도자료 (공공누리 제1유형). 보도자료의 첫 문장을 보여 드려요. 기간과 조건은 원문에서 확인하세요.</p>}
+    {policies.length > 0 && <p className="policy-source">출처: 농림축산식품부·재정경제부 보도자료 (공공누리 제1유형). 보도자료의 첫 문장을 보여 드려요. 기간과 조건은 원문에서 확인하세요.</p>}
   </main>;
 }
