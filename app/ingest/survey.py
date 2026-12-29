@@ -14,7 +14,7 @@ from pathlib import Path
 import pandas as pd
 
 from app.ops.market_calendar import is_trading_day
-from app.ingest.kat_sale import GARAK, Fetch, http_fetch
+from app.ingest.kat_sale import fetch_day, http_fetch
 
 
 def sample_days(end: date, count: int = 26, step_days: int = 14) -> list[date]:
@@ -26,18 +26,6 @@ def sample_days(end: date, count: int = 26, step_days: int = 14) -> list[date]:
             day -= timedelta(days=1)
         days.append(day)
     return sorted(days)
-
-
-def fetch_all(fetch: Fetch, day: date, page_size: int = 1000) -> list[dict]:
-    rows, page = [], 1
-    while True:
-        body = fetch({"pageNo": page, "numOfRows": page_size,
-                      "cond[whsl_mrkt_cd::EQ]": GARAK, "cond[trd_clcln_ymd::EQ]": day.isoformat()})
-        batch = body["items"]["item"] if body.get("items") else []
-        rows += batch
-        if not batch or len(rows) >= int(body["totalCount"]):
-            return rows
-        page += 1
 
 
 def summarize(rows: list[dict], sampled: int) -> pd.DataFrame:
@@ -69,7 +57,7 @@ def main():
     args = parser.parse_args()
     fetch = http_fetch(os.environ["DATA_GO_KR_KEY"])
     days = sample_days(args.end, args.count, args.step_days)
-    rows = [row for day in days for row in fetch_all(fetch, day)]
+    rows = [row for day in days for row in fetch_day(fetch, day)]
     table = summarize(rows, len(days))
     table.to_csv(args.out, index=False)
     print(f"{len(rows)} rows over {len(days)} days ({days[0]}..{days[-1]})")
