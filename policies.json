@@ -81,6 +81,22 @@
   "crops": []
  },
  {
+  "date": "2026-12-02",
+  "title": "물가관계차관회의 개최",
+  "summary": "권대영 재정경제부 제 1 차관 은 12.2 08:00 「 물가관계차관회의 및 민생침해 범정부 합동대응반 」 을 주재하였습니다.",
+  "ministry": "재정경제부",
+  "url": "https://mofe.go.kr/nw/nes/detailNesDtaView.do?searchBbsId1=MOSFBBS_000000000028&searchNttId1=MOSF_000000000080113&menuNo=4010100",
+  "crops": []
+ },
+ {
+  "date": "2026-12-02",
+  "title": "'26.11월 소비자물가 동향",
+  "summary": "'26.11월 소비자물가 동향 보도자료입니다.",
+  "ministry": "재정경제부",
+  "url": "https://mofe.go.kr/nw/nes/detailNesDtaView.do?searchBbsId1=MOSFBBS_000000000028&searchNttId1=MOSF_000000000080117&menuNo=4010100",
+  "crops": []
+ },
+ {
   "date": "2026-11-26",
   "title": "송미령 농림축산식품부 장관, 토마토갈색주름과실바이러스(ToBRFV) 피해농가 현장 방문 및 총력대응 요청",
   "summary": "송미령 농림축산식품부 장관은 11월 26일 오후 전북 익산시 춘포면 소재 토마토갈색주름과실바이러스 피해농가를 방문·시찰하며 지역 피해 농가의 의견을 청취하고, 농촌진흥청, 농림축산검역본부, 전북특별자치도 농업기술원, 익산시 농업기술센터와 대응계획을 논의하였다.",
@@ -141,6 +157,22 @@
   "crops": []
  },
  {
+  "date": "2026-11-03",
+  "title": "물가관계차관회의 개최",
+  "summary": "권대영 재정경제부 제1차관은 11.3 08:00 「물가관계차관회의」를 주재하였다.",
+  "ministry": "재정경제부",
+  "url": "https://mofe.go.kr/nw/nes/detailNesDtaView.do?searchBbsId1=MOSFBBS_000000000028&searchNttId1=MOSF_000000000079838&menuNo=4010100",
+  "crops": []
+ },
+ {
+  "date": "2026-11-03",
+  "title": "'26.10월 소비자물가 동향",
+  "summary": "'26.10월 소비자물가 동향 보도자료입니다.",
+  "ministry": "재정경제부",
+  "url": "https://mofe.go.kr/nw/nes/detailNesDtaView.do?searchBbsId1=MOSFBBS_000000000028&searchNttId1=MOSF_000000000079839&menuNo=4010100",
+  "crops": []
+ },
+ {
   "date": "2026-11-02",
   "title": "가을배추·무 풍작, 올해 김장은 부담 없이 ‘한 포기 더’ 담그세요!",
   "summary": "농림축산식품부와 해양수산부는 김장철을 앞두고 소비자와 농가 모두의 상생을 위한 「2026 김장재료 수급안정대책」을 합동 발표하였다.",
@@ -173,5 +205,21 @@
    "cabbage",
    "radish"
   ]
+ },
+ {
+  "date": "2026-10-02",
+  "title": "'26.9월 소비자물가 동향",
+  "summary": "'26.9월 소비자물가 동향 보도자료입니다.",
+  "ministry": "재정경제부",
+  "url": "https://mofe.go.kr/nw/nes/detailNesDtaView.do?searchBbsId1=MOSFBBS_000000000028&searchNttId1=MOSF_000000000079526&menuNo=4010100",
+  "crops": []
+ },
+ {
+  "date": "2026-10-02",
+  "title": "물가관계부처회의 및 민생침해 범정부 합동대응반 개최",
+  "summary": "이주섭 재정경제부 민생경제국장은 10.2 08:00 「물가관계부처회의 및 민생침해 범정부 합동대응반」을 주재하였다.",
+  "ministry": "재정경제부",
+  "url": "https://mofe.go.kr/nw/nes/detailNesDtaView.do?searchBbsId1=MOSFBBS_000000000028&searchNttId1=MOSF_000000000079528&menuNo=4010100",
+  "crops": []
  }
 ]
