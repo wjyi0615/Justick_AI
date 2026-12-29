@@ -1,7 +1,7 @@
 import React from 'react';
 import { grades } from '../data/produce';
 import { source } from '../data/source';
-import { change, isPreviousDay, money, number, usualGap, useRequest } from '../lib/api';
+import { change, isPreviousDay, isThin, money, number, usualGap, useRequest, weekAhead } from '../lib/api';
 import './PriceSummary.css';
 
 // With this year's column, as many as a phone has room to label.
@@ -33,19 +33,33 @@ function SeasonChart({ report }) {
   </figure>;
 }
 
-export default function PriceSummary({ item, grade, recent }) {
+function WeekAhead({ ahead, latest }) {
+  return <div className={`price-ahead ${ahead.withheld ? 'withheld' : ''}`}>
+    <dt>7일 후 예측{!ahead.withheld && <small>{Number(ahead.date.slice(5, 7))}월 {Number(ahead.date.slice(8))}일</small>}</dt>
+    {ahead.withheld
+      ? <dd><strong>보류</strong><small>{ahead.reason}</small></dd>
+      : <dd><strong>{money(ahead.price)}</strong><small>지금보다 <Change now={ahead.price} before={latest?.price} unit="원" /></small></dd>}
+  </div>;
+}
+
+export default function PriceSummary({ item, grade, recent, forecast, history }) {
   // Without this report the prices still show, only without the comparison.
   const { data: report } = useRequest(`/api/usual/${item.key}/${grade.toUpperCase()}`);
   const rows = recent.data || [];
   const [before, latest] = [rows.at(-2), rows.at(-1)];
   const gap = usualGap(report);
+  // A month of days, for the reason a forecast is withheld.
+  const month = (history?.date || []).map((label, index) => ({ label, price: history.price[index] })).slice(-30);
+  const ahead = month.length > 0 && weekAhead(forecast, month);
+  const tons = source.intakeUnit.startsWith('톤') ? '톤' : '';
   return <section className="price-summary" aria-label="가격 요약">
     <div className="price-now">
-      <div className="price-value">{recent.loading ? '조회 중' : money(latest?.price)} <small>{item.unit}</small></div>
-      {report?.usual != null && <div className={`price-usual ${gap.kind}`}>{gap.text || '평소와 비슷해요'}</div>}
+      <div className="price-value">{recent.loading ? '조회 중' : money(latest?.price)} <small>{item.unit}</small>{isThin(latest) && <span className="card-thin">거래 적음</span>}</div>
+      {report?.usual != null && <div className={`price-usual ${gap.kind}`}>최근 5일은 {gap.text || '평소와 비슷해요'}</div>}
       <dl>
+        {ahead && <WeekAhead ahead={ahead} latest={latest} />}
         <div><dt>{isPreviousDay(rows) ? '전일대비' : '이전 관측대비'}</dt><dd><Change now={latest?.price} before={before?.price} unit="원" /></dd></div>
-        <div><dt>{grades[grade]} 등급 반입량</dt><dd>{number(latest?.intake)}{source.intakeUnit.startsWith('톤') ? '톤' : ''} <Change now={latest?.intake} before={before?.intake} /></dd></div>
+        <div><dt>{grades[grade]} 등급 반입량</dt><dd>{number(latest?.intake)}{tons} <Change now={latest?.intake} before={before?.intake} unit={tons} /></dd></div>
       </dl>
       {latest && <p>가락시장 도매가격 · {source.org} · {latest.label} 기준</p>}
     </div>
