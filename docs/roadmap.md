@@ -12,6 +12,6 @@ Goal: reconstruct the 2025 service and improve the ML development/operations wor
 
 Done since: alerts on failed runs, failed fetches and stale data (#42, #56, #69); MLflow store in S3 with archives (#66, #68).
 
-Next candidate: hold a published block automatically when its live error stays above persistence. `/api/performance` already scores live forecasts against persistence; what is missing is the action. Deferred until the forecast log has enough realized rows to set the threshold from data (live records start 2026-12-14, and katSale was down from 2026-12-18).
+In progress: hold a published block automatically when its live error stays above persistence. The rule runs in shadow since 2026-12-27 and changes nothing on the site; it is switched on only if the record shows that holding helps ([decision 0006](decisions/0006-shadow-live-hold.md)).
 
 Prefer bounded substeps. Do not install infrastructure components solely to match a job posting. No claim that model results improve until measured.

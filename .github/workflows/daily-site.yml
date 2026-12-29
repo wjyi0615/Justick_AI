@@ -125,6 +125,13 @@ jobs:
           python -m app.ops.mlflow_archive move --db mlflow/mlflow.db --out mlflow/archive.db.gz --keep-days 7 \
             || { rm -f mlflow/archive.db.gz; echo "::warning::MLflow archive failed; old runs stay in mlflow.db"; }
           .github/scripts/mlflow-store.sh push mlflow
+      - name: Record the shadow live hold
+        # Only a record next to the forecast log; it must never stop the site.
+        if: ${{ steps.train.outcome == 'success' }}
+        continue-on-error: true
+        run: |
+          python -m app.ops.live_hold --source-dir market --forecast-log forecastlog/forecast_log.csv \
+            --out forecastlog/live_hold.csv >> "$GITHUB_STEP_SUMMARY"
       - name: Save forecast log
         if: ${{ steps.train.outcome == 'success' }}
         run: |
