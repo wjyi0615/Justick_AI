@@ -32,6 +32,7 @@ jobs:
     outputs:
       ingest: ${{ steps.ingest.outcome }}
       train: ${{ steps.train.outcome }}
+      mlflow: ${{ steps.mlflow.outcome == 'success' && steps.mlflow-save.outcome || steps.mlflow.outcome }}
     env:
       OMP_NUM_THREADS: '2'
       TZ: Asia/Seoul
@@ -46,12 +47,16 @@ jobs:
           git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
           .github/scripts/data-branch.sh checkout market-data market
           .github/scripts/data-branch.sh checkout forecast-log forecastlog
+      # Experiment records only: without S3 the run trains and deploys unrecorded, and raises an alert.
       - uses: aws-actions/configure-aws-credentials@v4
+        continue-on-error: true
         with:
           aws-access-key-id: ${{ secrets.MLFLOW_AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.MLFLOW_AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ vars.MLFLOW_REGION }}
       - name: Download MLflow store
+        id: mlflow
+        continue-on-error: true
         env:
           MLFLOW_BUCKET: ${{ vars.MLFLOW_BUCKET }}
         run: .github/scripts/mlflow-store.sh pull mlflow
@@ -107,10 +112,14 @@ jobs:
         if: >-
           ${{ (github.event_name == 'schedule' || inputs.publish)
           && (steps.ingest.outcome == 'success' || fromJSON(inputs.retry || '0') >= 2) }}
+        env:
+          MLFLOW_STORE: ${{ steps.mlflow.outcome }}
         run: |
+          record=()
+          if [ "$MLFLOW_STORE" = success ]; then record=(--mlflow-uri "sqlite:///$PWD/mlflow/mlflow.db"); fi
           JUSTICK_STATE=state python -m app.backend.batch --source-dir market \
             --model hist-gradient-boosting --model xgboost --model dlinear \
-            --mlflow-uri "sqlite:///$PWD/mlflow/mlflow.db" \
+            "${record[@]}" \
             --forecast-log forecastlog/forecast_log.csv \
             --mlflow-tag "market_data_commit=$(git -C market rev-parse HEAD)" \
             --mlflow-tag "code_commit=$GITHUB_SHA" \
@@ -118,7 +127,10 @@ jobs:
             --mlflow-tag "trigger=$GITHUB_EVENT_NAME" \
             --mlflow-tag "source=katSale"
       - name: Save MLflow runs
-        if: ${{ always() && steps.train.outcome != 'skipped' }}
+        id: mlflow-save
+        # Only a store that was downloaded goes back up, so a failed download never replaces the records in S3.
+        if: ${{ always() && steps.mlflow.outcome == 'success' && steps.train.outcome != 'skipped' }}
+        continue-on-error: true
         env:
           MLFLOW_BUCKET: ${{ vars.MLFLOW_BUCKET }}
         run: |
@@ -215,5 +227,6 @@ jobs:
           python -m app.ops.alerts --quality quality/quality.json --ingest-status ingest/ingest-status.json \
             --outcome "ingest=${{ needs.build.outputs.ingest }}" \
             --outcome "train=${{ needs.build.outputs.train }}" \
+            --outcome "mlflow=${{ needs.build.outputs.mlflow }}" \
             --outcome "build=${{ needs.build.result }}" \
             --outcome "deploy=${{ needs.deploy.result }}"
