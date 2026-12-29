@@ -99,8 +99,8 @@ Same merge rule as above (squash, pinned to the PR head, all checks passed).
 | [#94](https://github.com/wjyi0615/Justick_AI/pull/94) | `691f170` | Font as WOFF2, 6.2 MB → 0.2 MB (`app/frontend/fonts.py`) |
 | [#95](https://github.com/wjyi0615/Justick_AI/pull/95) | `316c7ab` | 7-day forecast at the top of the crop page; a forecast's change is measured from the latest price |
 | [#96](https://github.com/wjyi0615/Justick_AI/pull/96) | `2316235` | Visit counts at GoatCounter (`justick`), no cookies |
-| [#97](https://github.com/wjyi0615/Justick_AI/pull/97) | S3FIX | The site keeps updating without the experiment store; separate alert |
-| [#91](https://github.com/wjyi0615/Justick_AI/pull/91) | LIVE | "최근 5일" named beside the usual price; near-closure days left out of the live record |
+| [#97](https://github.com/wjyi0615/Justick_AI/pull/97) | `040529e` | The site keeps updating without the experiment store; separate alert |
+| [#91](https://github.com/wjyi0615/Justick_AI/pull/91) | `944344f` | "최근 5일" named beside the usual price; near-closure days left out of the live record |
 | [#90](https://github.com/wjyi0615/Justick_AI/pull/90) | this PR | Price and tariff announcements from the finance ministry |
 
 Latest verified deploy: [run 49577928018](https://github.com/wjyi0615/Justick_AI/actions/runs/49577928018) at `5af49da` (scheduled; data through 2026-12-15, 54 crop-days fetched including the refetched week), site https://wjyi0615.github.io/Justick_AI/
