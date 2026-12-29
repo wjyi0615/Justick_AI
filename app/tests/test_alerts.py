@@ -97,3 +97,13 @@ def test_sync_leaves_other_alerts_alone_and_does_nothing_when_quiet():
     fake = FakeGitHub([other])
     result = sync(client(fake), "o/r", {"schedule-missed": Alert("schedule-missed", False, "실행 누락", "ok")})
     assert result == {"schedule-missed": "quiet"} and fake.issues[7]["state"] == "open"
+
+
+def test_failed_experiment_store_has_its_own_alert():
+    outcomes = {"train": "success", "mlflow": "failure", "deploy": "success"}
+    alerts = evaluate(outcomes=outcomes)
+    assert alerts["mlflow-failed"].active
+    assert not alerts["pipeline-failed"].active
+    assert not evaluate(outcomes={**outcomes, "mlflow": "success"})["mlflow-failed"].active
+    # Not reached in this run (no training): says nothing about the store, so it closes no alert.
+    assert "mlflow-failed" not in evaluate(outcomes={**outcomes, "mlflow": "skipped"})

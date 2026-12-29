@@ -38,7 +38,7 @@ python -m app.backend.batch --source-dir app-state/market \
 
 ## 실행 메타데이터 (MLflow)
 
-S3 버킷(`s3://<MLFLOW_BUCKET>/mlflow/mlflow.db`)의 SQLite 파일 하나에 모든 값이 들어 있습니다. 워크플로가 실행 시작에 내려받고, 학습 뒤 보관 정책을 적용해 다시 올립니다. 모델 파일과 artifact는 저장하지 않습니다(MLflow가 artifact 위치를 절대 경로로 저장해 실행 서버 밖에서 깨지기 때문).
+S3 버킷(`s3://<MLFLOW_BUCKET>/mlflow/mlflow.db`)의 SQLite 파일 하나에 모든 값이 들어 있습니다. 워크플로가 실행 시작에 내려받고, 학습 뒤 보관 정책을 적용해 다시 올립니다. S3에 접근하지 못하면 기록 없이 학습과 배포를 계속하고 `[알림] 실험 기록 저장 실패` 이슈를 엽니다. 내려받지 못한 실행은 올리지도 않으므로 S3의 기록을 덮어쓰지 않습니다. 모델 파일과 artifact는 저장하지 않습니다(MLflow가 artifact 위치를 절대 경로로 저장해 실행 서버 밖에서 깨지기 때문).
 
 - 태그: `market_data_commit`, `code_commit`, `workflow_run`, `trigger`, `source`, `version.*`
 - 파라미터: 품목·등급, 모델 키와 하이퍼파라미터, 데이터·학습 코드 SHA-256, walk-forward 구간 설정과 기준일
