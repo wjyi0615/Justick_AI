@@ -94,6 +94,14 @@ Same merge rule as above (squash, pinned to the PR head, all checks passed).
 | [#84](https://github.com/wjyi0615/Justick_AI/pull/84) | `db5e08a` | Google Search Console ownership file. Deployed in [run 51947703209](https://github.com/wjyi0615/Justick_AI/actions/runs/51947703209) |
 | [#85](https://github.com/wjyi0615/Justick_AI/pull/85) | `92b0088` | Prices as plain HTML in the item pages and the home page, for search engines that do not run the app. Deployed in [run 51955613327](https://github.com/wjyi0615/Justick_AI/actions/runs/51955613327) (data through 2026-12-25) and checked on the live site |
 | [#88](https://github.com/wjyi0615/Justick_AI/pull/88) | `38b9893` | Announcements of the Ministry of Agriculture about the crops: collected daily into `policies.json` on `market-data`, a `/policy` page, and the latest two on the home and crop pages. Deployed in [run 52060506384](https://github.com/wjyi0615/Justick_AI/actions/runs/52060506384) (17 announcements, 2026-10-13 to 12-23) and checked on the live site. The [first run](https://github.com/wjyi0615/Justick_AI/actions/runs/52060293250) got a runner that cannot reach data.go.kr and handed over to a new one |
+| [#92](https://github.com/wjyi0615/Justick_AI/pull/92) | `1fd3618` | Home page: nothing overflows or misaligns between phone and desktop widths |
+| [#93](https://github.com/wjyi0615/Justick_AI/pull/93) | `316c7ab` | Phones show crops as a one-row list |
+| [#94](https://github.com/wjyi0615/Justick_AI/pull/94) | `691f170` | Font as WOFF2, 6.2 MB → 0.2 MB (`app/frontend/fonts.py`) |
+| [#95](https://github.com/wjyi0615/Justick_AI/pull/95) | `316c7ab` | 7-day forecast at the top of the crop page; a forecast's change is measured from the latest price |
+| [#96](https://github.com/wjyi0615/Justick_AI/pull/96) | `2316235` | Visit counts at GoatCounter (`justick`), no cookies |
+| [#97](https://github.com/wjyi0615/Justick_AI/pull/97) | S3FIX | The site keeps updating without the experiment store; separate alert |
+| [#91](https://github.com/wjyi0615/Justick_AI/pull/91) | LIVE | "최근 5일" named beside the usual price; near-closure days left out of the live record |
+| [#90](https://github.com/wjyi0615/Justick_AI/pull/90) | this PR | Price and tariff announcements from the finance ministry |
 
 Latest verified deploy: [run 49577928018](https://github.com/wjyi0615/Justick_AI/actions/runs/49577928018) at `5af49da` (scheduled; data through 2026-12-15, 54 crop-days fetched including the refetched week), site https://wjyi0615.github.io/Justick_AI/
 
@@ -113,7 +121,7 @@ Latest verified deploy: [run 49577928018](https://github.com/wjyi0615/Justick_AI
 - Alerts: the first scheduled run ([49577928018](https://github.com/wjyi0615/Justick_AI/actions/runs/49577928018)) and a manual watchdog ([49580740514](https://github.com/wjyi0615/Justick_AI/actions/runs/49580740514)) ran with every alert quiet; no issue opened yet.
 - Near-closure days left out of training and forecasts: in progress ([decision 0003](decisions/0003-near-closure-days.md)).
 - Automatic hold on live error: [#87](https://github.com/wjyi0615/Justick_AI/pull/87) is open and deliberately not merged. Replayed on the first nine as-of days, every rule that held anything would have made the site worse; run it again in mid-January 2027 and merge or close it then.
-- Live record: the "예측 실적" table still scores forecasts against near-closure days (2026-12-18, 0.06 t of lettuce), which training leaves out.
+- As of 2026-12-29 the site is left running as it is: no new features planned. Next look in mid-January 2027, for #87 and the live record.
 - More crops: before adding them, show crops without a forecast (price only) and put the home page's data in one file (now three requests per crop). Announcement tagging already keeps overlapping names apart (배/배추, 고추/풋고추).
 - katSale returned `504 SERVICETIMEOUT_ERROR` for every settlement query from 2026-12-18 ~19:00 KST (probe on 2026-12-19: gateway answers, provider does not); runs kept deploying on stored data. Recovered; #70 closed on 2026-12-21.
 - Scheduled runs often start hours late; manual dispatch is still used.
