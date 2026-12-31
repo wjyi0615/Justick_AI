@@ -104,6 +104,7 @@ Same merge rule as above (squash, pinned to the PR head, all checks passed).
 | [#90](https://github.com/wjyi0615/Justick_AI/pull/90) | `30323cc` | Price and tariff announcements from the finance ministry |
 | [#99](https://github.com/wjyi0615/Justick_AI/pull/99) | `c53af4f` | Main page loads one data file (`/api/home/{grade}`): 32 files and 168 KB → 3 files and 13 KB. Not checked on the live site yet |
 | [#98](https://github.com/wjyi0615/Justick_AI/pull/98) | `7a07295` | From 13 crops on, a day is fetched whole and split by crop ([decision 0006](decisions/0006-fetch-by-day.md)); 10 crops are fetched as before. Checks: [integrated](https://github.com/wjyi0615/Justick_AI/actions/runs/52942936824), [ML pipeline](https://github.com/wjyi0615/Justick_AI/actions/runs/52942936816), [model comparison](https://github.com/wjyi0615/Justick_AI/actions/runs/52942936767) |
+| [#101](https://github.com/wjyi0615/Justick_AI/pull/101) | `441d60b` | `compare` runs the 10-minute historical comparison only when `rebuild/`, `data/` or its workflow changed; the job and its unit tests still run on every PR. [Full run on the PR](https://github.com/wjyi0615/Justick_AI/actions/runs/52946592505) |
 
 Latest verified deploy: [run 49577928018](https://github.com/wjyi0615/Justick_AI/actions/runs/49577928018) at `5af49da` (scheduled; data through 2026-12-15, 54 crop-days fetched including the refetched week), site https://wjyi0615.github.io/Justick_AI/
 
