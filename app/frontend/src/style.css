@@ -29,8 +29,9 @@ button, input, select { font: inherit; }
 button, select { cursor: pointer; }
 button:focus-visible, a:focus-visible, select:focus-visible, summary:focus-visible, [tabindex]:focus-visible { outline: 2px solid #2563eb; outline-offset: 4px; }
 input:focus-visible { outline: 2px solid #2db400; outline-offset: 3px; }
-/* Content starts below the fixed navigation bar on every page. */
-.page-content { margin-top: var(--navbar-height); }
+/* Content starts below the fixed navigation bar on every page. The height keeps the footer off the
+   first screen while a page loads, so it is not seen jumping down. */
+.page-content { margin-top: var(--navbar-height); min-height: 100vh; }
 .intro-search { width: 100%; text-align: center; position: relative; }
 .search-error { font-size: 13px; color: #b42318; margin: 4px 0; }
 .intro-search .search-error { position: absolute; width: 100%; bottom: -2px; }

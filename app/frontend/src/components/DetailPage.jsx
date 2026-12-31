@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useParams, Link, Navigate, useNavigate } from 'react-router-dom';
 import { grades, periods, detailPath, findProduce, hasGrade, useCatalog } from '../data/produce';
-import { asset, itemTitle, useRequest, useTitle } from '../lib/api';
+import { asset, itemTitle, useRequest, useSettled, useTitle } from '../lib/api';
 import './DetailPage.css';
 import StockChart, { RANGES } from './StockChart';
 import ForecastReason from './ForecastReason';
@@ -23,13 +23,18 @@ function Detail({ item, grade }) {
   const series = useRequest(`/api/series/${base}?period=${period}&limit=${period === 'daily' ? 30 : period === 'weekly' ? 26 : 24}`);
   const forecast = useRequest(`/api/forecast/${base}`);
   const history = useRequest(`/api/history/${base}`);
+  // Without this report the prices still show, only without the comparison.
+  const usual = useRequest(`/api/usual/${base}`);
+  const policies = useRequest('/api/policies');
+  const settled = useSettled(recent, forecast, history, usual, policies);
   const rows = recent.data || [];
   const latest = rows.at(-1);
   return <div className="detail-page">
     <h1 className="detail-title"><img className="detail-icon" src={asset(`icons/${item.name}컬.png`)} alt="" width="44" height="44" /><span className="highlight">{item.name}({grades[grade]}) 거래 가격</span>{' '}<span className="normal">바로 보기</span></h1>
     <div className="detail-grade"><label>등급 <select aria-label="등급" value={grade} onChange={e => navigate(detailPath(item, e.target.value))}>{Object.entries(grades).filter(([key]) => hasGrade(item, key)).map(([key, label]) => <option key={key} value={key}>{label} 등급</option>)}</select></label></div>
-    <PriceSummary item={item} grade={grade} recent={recent} forecast={forecast.data} history={history.data} />
-    <PolicyStrip item={item} />
+    <PriceSummary item={item} grade={grade} recent={recent} forecast={forecast.data} history={history.data} report={usual.data} settled={settled} />
+    {!settled ? <RequestState request={{ loading: !recent.loading }} /> : <>
+    <PolicyStrip policies={policies.data} item={item} />
     {recent.error && <RequestState request={recent} />}
     <div className="graph-section">
       <div className="period-row">
@@ -46,6 +51,7 @@ function Detail({ item, grade }) {
     <PerformancePanel item={item} grade={grade} />
     <p className="historical-note">{source.note(latest?.label || '관측일 확인 중')}</p>
     <ExperimentPanel item={item} grade={grade} forecast={forecast} />
+    </>}
   </div>;
 }
 
