@@ -12,12 +12,27 @@ jobs:
       OMP_NUM_THREADS: '2'
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      # `compare` is a required check, so the job always runs and only the 10-minute comparison is left out.
+      - name: Did the model, its data or this check change?
+        id: changed
+        run: |
+          model=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            files=$(git diff --name-only HEAD^1 HEAD -- rebuild data .github/workflows/model-comparison-ci.yml ':!*.md')
+            [ -n "$files" ] || model=false
+            echo "$files"
+          fi
+          echo "model=$model" >> "$GITHUB_OUTPUT"
+          echo "Historical comparison needed: $model" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
       - run: pip install -r rebuild/requirements-xgboost.txt -r rebuild/requirements-torch.txt
       - run: python -m pytest rebuild/tests/test_models.py -q
       - name: Real historical comparison
+        if: steps.changed.outputs.model == 'true'
         run: |
           python -m rebuild.compare --crop cabbage --grade HIGH --out rebuild/runs/model-comparison
           echo '### Historical model comparison' >> "$GITHUB_STEP_SUMMARY"
@@ -25,6 +40,7 @@ jobs:
           cat rebuild/runs/model-comparison/comparison.csv >> "$GITHUB_STEP_SUMMARY"
           echo '~~~' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
+        if: steps.changed.outputs.model == 'true'
         with:
           name: historical-model-comparison
           path: rebuild/runs/model-comparison/
