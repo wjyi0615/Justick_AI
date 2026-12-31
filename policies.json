@@ -1,10 +1,26 @@
 [
  {
   "date": "2026-12-31",
+  "title": "이상기후·국제정세 불안에도 수급안정 노력으로 농축산물 연간 CPI 상승률은 ’20년 이후 최저",
+  "summary": "농림축산식품부는 국가데이터처가 발표한 2026년 농축산물 연간 소비자물가지수 조사 결과, 전체 물가는 전년 대비 2.7% 상승하였으나, 농축산물은 0.4% 하락한 것으로 나타났다고 밝혔다.",
+  "ministry": "농림축산식품부",
+  "url": "https://www.mafra.go.kr/bbs/home/792/582809/artclView.do",
+  "crops": []
+ },
+ {
+  "date": "2026-12-31",
   "title": "물가관계차관회의 개최",
   "summary": "권대영 재정경제부 제 1 차관 은 12.31 08:00 「 물가관계차관회의 」를 주재하였습니다.",
   "ministry": "재정경제부",
   "url": "https://mofe.go.kr/nw/nes/detailNesDtaView.do?searchBbsId1=MOSFBBS_000000000028&searchNttId1=MOSF_000000000080426&menuNo=4010100",
+  "crops": []
+ },
+ {
+  "date": "2026-12-31",
+  "title": "'26.12월 소비자물가 동향",
+  "summary": "'26.12월 소비자물가 동향 보도자료입니다.",
+  "ministry": "재정경제부",
+  "url": "https://mofe.go.kr/nw/nes/detailNesDtaView.do?searchBbsId1=MOSFBBS_000000000028&searchNttId1=MOSF_000000000080427&menuNo=4010100",
   "crops": []
  },
  {
