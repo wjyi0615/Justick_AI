@@ -101,7 +101,9 @@ Same merge rule as above (squash, pinned to the PR head, all checks passed).
 | [#96](https://github.com/wjyi0615/Justick_AI/pull/96) | `2316235` | Visit counts at GoatCounter (`justick`), no cookies |
 | [#97](https://github.com/wjyi0615/Justick_AI/pull/97) | `040529e` | The site keeps updating without the experiment store; separate alert |
 | [#91](https://github.com/wjyi0615/Justick_AI/pull/91) | `944344f` | "최근 5일" named beside the usual price; near-closure days left out of the live record |
-| [#90](https://github.com/wjyi0615/Justick_AI/pull/90) | this PR | Price and tariff announcements from the finance ministry |
+| [#90](https://github.com/wjyi0615/Justick_AI/pull/90) | `30323cc` | Price and tariff announcements from the finance ministry |
+| [#99](https://github.com/wjyi0615/Justick_AI/pull/99) | `c53af4f` | Main page loads one data file (`/api/home/{grade}`): 32 files and 168 KB → 3 files and 13 KB. Not checked on the live site yet |
+| [#98](https://github.com/wjyi0615/Justick_AI/pull/98) | `7a07295` | From 13 crops on, a day is fetched whole and split by crop ([decision 0006](decisions/0006-fetch-by-day.md)); 10 crops are fetched as before. Checks: [integrated](https://github.com/wjyi0615/Justick_AI/actions/runs/52942936824), [ML pipeline](https://github.com/wjyi0615/Justick_AI/actions/runs/52942936816), [model comparison](https://github.com/wjyi0615/Justick_AI/actions/runs/52942936767) |
 
 Latest verified deploy: [run 49577928018](https://github.com/wjyi0615/Justick_AI/actions/runs/49577928018) at `5af49da` (scheduled; data through 2026-12-15, 54 crop-days fetched including the refetched week), site https://wjyi0615.github.io/Justick_AI/
 
@@ -122,7 +124,7 @@ Latest verified deploy: [run 49577928018](https://github.com/wjyi0615/Justick_AI
 - Near-closure days left out of training and forecasts: in progress ([decision 0003](decisions/0003-near-closure-days.md)).
 - Automatic hold on live error: [#87](https://github.com/wjyi0615/Justick_AI/pull/87) is open and deliberately not merged. Replayed on the first nine as-of days, every rule that held anything would have made the site worse; run it again in mid-January 2027 and merge or close it then.
 - As of 2026-12-29 the site is left running as it is: no new features planned. Next look in mid-January 2027, for #87 and the live record.
-- More crops: before adding them, show crops without a forecast (price only) and put the home page's data in one file (now three requests per crop). Announcement tagging already keeps overlapping names apart (배/배추, 고추/풋고추).
+- More crops: before adding them, show crops without a forecast (price only). The home page's data is one file since #99. Announcement tagging already keeps overlapping names apart (배/배추, 고추/풋고추).
 - katSale returned `504 SERVICETIMEOUT_ERROR` for every settlement query from 2026-12-18 ~19:00 KST (probe on 2026-12-19: gateway answers, provider does not); runs kept deploying on stored data. Recovered; #70 closed on 2026-12-21.
 - Scheduled runs often start hours late; manual dispatch is still used.
 - MLflow store in S3 since #66: check the first upload and file size after the next training run; delete the `mlflow-data` branch only after the S3 store has run for a while (needs owner approval). Rotate the S3 key by 2027-03-18.
