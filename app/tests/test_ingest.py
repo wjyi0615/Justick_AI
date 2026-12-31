@@ -3,8 +3,11 @@ from datetime import date, timedelta
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
+from app.ingest import kat_sale
 from app.ingest.kat_sale import GARAK, daily_prices, fetch_day, ingest
+from rebuild.crops import BY_KEY
 from rebuild.data import load_series
 
 # Real katSale response for Garak radish on 2025-06-10, trimmed to the fields ingestion reads.
@@ -36,7 +39,7 @@ def test_daily_price_is_volume_weighted_per_display_unit():
 
 def test_fetch_day_follows_pages_for_one_market_crop_and_date():
     fetch, calls = paged(FIXTURE, 7)
-    rows = fetch_day(fetch, "radish", DAY, page_size=7)
+    rows = fetch_day(fetch, DAY, "radish", page_size=7)
     assert len(rows) == 18
     assert [c["pageNo"] for c in calls] == [1, 2, 3]
     assert {(c["cond[whsl_mrkt_cd::EQ]"], c["cond[trd_clcln_ymd::EQ]"],
@@ -140,3 +143,57 @@ def test_surveyed_items_are_fetched_with_their_codes_and_package_size(tmp_path):
     assert seen == [("12", "02")]
     # 2,500 won per kg, shown per 10 kg box.
     assert load_series(tmp_path / "greenonion_separated.csv", "SPECIAL")["avg_price"].tolist() == [25000]
+
+
+def market(days, size=1000):
+    """katSale stand-in: every crop trades on each of `days`, at a price that tells crops apart."""
+    template, calls = FIXTURE["items"]["item"][0], []
+
+    def fetch(params):
+        calls.append(params)
+        if date.fromisoformat(params["cond[trd_clcln_ymd::EQ]"]) not in days:
+            return {"items": {"item": []}, "totalCount": 0}
+        rows = [{**template, "gds_lclsf_cd": crop.large, "gds_mclsf_cd": crop.medium, "grd_nm": grade,
+                 "unit_tot_qty": "1000.000", "totprc": f"{(index + 1) * 100000}.000"}
+                for index, crop in enumerate(BY_KEY.values()) for grade in ("특", "상")
+                if params.get("cond[gds_lclsf_cd::EQ]", crop.large) == crop.large
+                and params.get("cond[gds_mclsf_cd::EQ]", crop.medium) == crop.medium]
+        start = (params["pageNo"] - 1) * size
+        return {"items": {"item": rows[start:start + size]}, "totalCount": len(rows)}
+
+    return fetch, calls
+
+
+def test_from_enough_crops_a_day_is_fetched_once_with_the_same_prices(tmp_path, monkeypatch):
+    monkeypatch.setattr(kat_sale, "WHOLE_DAY_CROPS", len(BY_KEY))
+    days = [DAY, DAY + timedelta(days=1)]
+    fetch, calls = market(days)
+    assert ingest(fetch, tmp_path / "together", days[0], days[1]) == 2 * len(BY_KEY)
+    assert len(calls) == 2
+    assert not any("cond[gds_lclsf_cd::EQ]" in call for call in calls)
+    for crop in BY_KEY:
+        calls.clear()
+        ingest(fetch, tmp_path / "alone", days[0], days[1], crops=(crop,))
+        assert all("cond[gds_lclsf_cd::EQ]" in call for call in calls)
+        name = f"{crop}_separated.csv"
+        assert (tmp_path / "together" / name).read_bytes() == (tmp_path / "alone" / name).read_bytes()
+
+
+def test_a_crop_with_its_past_to_fill_waits_until_the_others_are_up_to_date(tmp_path):
+    fetch, _ = market([DAY])
+    *known, new = BY_KEY
+    ingest(fetch, tmp_path, DAY, DAY, crops=known)
+    day = DAY + timedelta(days=1)
+    fetch, calls = market([date(2018, 1, 2), day])
+
+    def limited(params):
+        if len(calls) == 100:
+            raise RuntimeError("daily request limit")
+        return fetch(params)
+
+    with pytest.raises(RuntimeError):
+        ingest(limited, tmp_path, None, day, crops=(new, *known))
+    for crop in known:
+        assert len(pd.read_csv(tmp_path / f"{crop}_separated.csv")) == 4  # both days, both grades
+    # What the new crop got before the failure is kept, and the next run goes on from there.
+    assert pd.read_csv(tmp_path / f"{new}_separated.csv")["year"].tolist() == [2018, 2018]
