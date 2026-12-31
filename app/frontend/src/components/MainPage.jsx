@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { grades, hasGrade, useCatalog } from '../data/produce';
-import { asset, isPreviousDay, SITE_TITLE, useRequest, useTitle } from '../lib/api';
+import { asset, isPreviousDay, SITE_TITLE, useRequest, useSettled, useTitle } from '../lib/api';
 import PolicyStrip from './PolicyStrip';
 import PriceCard from './PriceCard';
 import SearchForm from './SearchForm';
@@ -20,6 +20,8 @@ export default function MainPage() {
   // A grade a crop barely trades in (onion 상 on katSale) is never published, so it has no card.
   const shown = (catalog.items || []).filter(item => hasGrade(item, grade));
   const market = useRequest(`/api/home/${grade.toUpperCase()}`);
+  const policies = useRequest('/api/policies');
+  const settled = useSettled({ loading: !catalog.items && !catalog.error }, market, policies);
   const cards = new Map((market.data || []).map(({ key, ...card }) => [key, { ...card, rows: homeRows(card) }]));
   const groups = [...new Set(shown.map(item => item.group))];
   const group = groups.includes(picked) ? picked : '';
@@ -32,7 +34,8 @@ export default function MainPage() {
       <h1 className="intro-title1">농산물 예측서비스 <span className="brand">&quot;딱대&quot;</span></h1>
       <SearchForm />
     </section>
-    <PolicyStrip />
+    {!settled ? <RequestState request={{ loading: true }} /> : <>
+    <PolicyStrip policies={policies.data} />
     <div className="card-section">
       <div className="market-box">
         <div className="title-row">
@@ -62,5 +65,6 @@ export default function MainPage() {
         </a>
       </div>
     </div>
+    </>}
   </div>;
 }

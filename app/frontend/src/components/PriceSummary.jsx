@@ -1,7 +1,7 @@
 import React from 'react';
 import { grades } from '../data/produce';
 import { source } from '../data/source';
-import { change, isPreviousDay, isThin, money, number, usualGap, useRequest, weekAhead } from '../lib/api';
+import { change, isPreviousDay, isThin, money, number, usualGap, weekAhead } from '../lib/api';
 import './PriceSummary.css';
 
 // With this year's column, as many as a phone has room to label.
@@ -42,9 +42,7 @@ function WeekAhead({ ahead, latest }) {
   </div>;
 }
 
-export default function PriceSummary({ item, grade, recent, forecast, history }) {
-  // Without this report the prices still show, only without the comparison.
-  const { data: report } = useRequest(`/api/usual/${item.key}/${grade.toUpperCase()}`);
+export default function PriceSummary({ item, grade, recent, forecast, history, report }) {
   const rows = recent.data || [];
   const [before, latest] = [rows.at(-2), rows.at(-1)];
   const gap = usualGap(report);

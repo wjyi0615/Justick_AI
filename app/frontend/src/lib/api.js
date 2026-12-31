@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export const asset = path => `${import.meta.env.BASE_URL}${path}`;
 
@@ -23,6 +23,14 @@ export function useRequest(url) {
     return () => controller.abort();
   }, [url, attempt]);
   return { ...(result.url === url ? result : { loading: true }), retry: () => setAttempt(n => n + 1) };
+}
+
+// True from the moment every request has answered or failed, and from then on: a page waits for this to
+// draw what they fill, because parts added one by one push down what is being read.
+export function useSettled(...requests) {
+  const settled = useRef(false);
+  settled.current ||= !requests.some(request => request.loading);
+  return settled.current;
 }
 
 // The tab title follows the page, also when moving between pages without a reload.

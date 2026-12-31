@@ -1,12 +1,10 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { useRequest } from '../lib/api';
 import './PolicyPage.css';
 
 // The latest announcements, for all crops or one. Without any, the page stays as it was.
-export default function PolicyStrip({ item }) {
-  const { data } = useRequest('/api/policies');
-  const latest = (data || []).filter(policy => !item || policy.crops.includes(item.key)).slice(0, 2);
+export default function PolicyStrip({ policies, item }) {
+  const latest = (policies || []).filter(policy => !item || policy.crops.includes(item.key)).slice(0, 2);
   if (!latest.length) return null;
   return <section className="policy-strip" aria-label="정책 소식">
     <strong>{item ? `${item.name} 정책` : '정책 소식'}</strong>
