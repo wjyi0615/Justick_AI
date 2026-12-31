@@ -42,7 +42,7 @@ function WeekAhead({ ahead, latest }) {
   </div>;
 }
 
-export default function PriceSummary({ item, grade, recent, forecast, history, report }) {
+export default function PriceSummary({ item, grade, recent, forecast, history, report, settled }) {
   const rows = recent.data || [];
   const [before, latest] = [rows.at(-2), rows.at(-1)];
   const gap = usualGap(report);
@@ -50,9 +50,12 @@ export default function PriceSummary({ item, grade, recent, forecast, history, r
   const month = (history?.date || []).map((label, index) => ({ label, price: history.price[index] })).slice(-30);
   const ahead = month.length > 0 && weekAhead(forecast, month);
   const tons = source.intakeUnit.startsWith('톤') ? '톤' : '';
+  const price = <div className="price-value">{recent.loading ? '조회 중' : money(latest?.price)} <small>{item.unit}</small>{isThin(latest) && <span className="card-thin">거래 적음</span>}</div>;
+  // The price comes first, where it will stay: the empty chart holds the other column.
+  if (!settled) return <section className="price-summary" aria-label="가격 요약"><div className="price-now">{price}</div><div className="season-chart" /></section>;
   return <section className="price-summary" aria-label="가격 요약">
     <div className="price-now">
-      <div className="price-value">{recent.loading ? '조회 중' : money(latest?.price)} <small>{item.unit}</small>{isThin(latest) && <span className="card-thin">거래 적음</span>}</div>
+      {price}
       {report?.usual != null && <div className={`price-usual ${gap.kind}`}>최근 5일은 {gap.text || '평소와 비슷해요'}</div>}
       <dl>
         {ahead && <WeekAhead ahead={ahead} latest={latest} />}
