@@ -39,6 +39,28 @@ def closed_days(db) -> set[str]:
     return set(closure_days(totals))
 
 
+def usual_of(db, closed: set[str], crop: str, grade: str) -> dict:
+    prices = pd.read_sql("SELECT date,price FROM prices WHERE crop=? AND grade=? ORDER BY date", db,
+                         params=(crop, grade), parse_dates=["date"], index_col="date")["price"]
+    return usual_report(prices[~prices.index.isin(pd.to_datetime(sorted(closed)))])
+
+
+# The main page shows a month of prices and the 7-day forecast.
+HOME_DAYS = 30
+HOME_HORIZON = 7
+
+
+def home_card(key: str, rows: list[dict], forecast: dict, usual: dict) -> dict:
+    """What one card on the main page shows, cut from the other endpoints' answers."""
+    blocks = (forecast["selection"] or {}).get("blocks", {})
+    return {"key": key, "date": [row["label"] for row in rows], "price": [row["price"] for row in rows],
+            "intake": rows[-1]["intake"], "usual_intake": rows[-1]["usual_intake"],
+            "forecast": {"forecasts": [f for f in forecast["forecasts"] if f["horizon"] == HOME_HORIZON],
+                         "selection": {"blocks": {label: block for label, block in blocks.items()
+                                                  if HOME_HORIZON in block["horizons"]}}},
+            "usual": {"now": usual["now"], "usual": usual["usual"]}}
+
+
 def create_app(db_path: Path):
     initialize(db_path)
     app = FastAPI(title="Justick historical forecasting demo", version="0.1.0")
@@ -101,10 +123,7 @@ def create_app(db_path: Path):
     @app.get("/api/usual/{crop}/{grade}")
     def usual(crop: Crop, grade: Grade):
         with closing(connect(db_path)) as db:
-            closed = closed_days(db)
-            prices = pd.read_sql("SELECT date,price FROM prices WHERE crop=? AND grade=? ORDER BY date", db,
-                                 params=(crop, grade), parse_dates=["date"], index_col="date")["price"]
-        return usual_report(prices[~prices.index.isin(pd.to_datetime(sorted(closed)))])
+            return usual_of(db, closed_days(db), crop, grade)
 
     @app.get("/api/forecast/{crop}/{grade}")
     def forecast(crop: Crop, grade: Grade):
@@ -126,6 +145,16 @@ def create_app(db_path: Path):
                 "explanations": meta.get("explanations", {}),
                 "forecasts": [dict(row) for row in rows],
                 "notice": "Historical replay, not a current market forecast."}
+
+    # Every card of the main page in one answer, so the page makes one request however many crops there are.
+    @app.get("/api/home/{grade}")
+    def home(grade: Grade):
+        with closing(connect(db_path)) as db:
+            published = {row["crop"] for row in db.execute("SELECT crop FROM active WHERE grade=?", (grade,))}
+            closed = closed_days(db)
+            usual = {crop: usual_of(db, closed, crop, grade) for crop in published}
+        return [home_card(crop.key, series(crop.key, grade, "daily", HOME_DAYS), forecast(crop.key, grade), usual[crop.key])
+                for crop in REGISTRY if crop.key in published]
 
     # Backtest (replay of the most recent walk-forward window) and live record (forecasts scored once the target day trades),
     # against persistence. The two are never mixed.

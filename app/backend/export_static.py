@@ -7,14 +7,14 @@ from fastapi.testclient import TestClient
 
 from app.backend.api import create_app
 from app.backend.item_pages import write_item_pages
-from rebuild.crops import trained_series
+from rebuild.crops import BOTH, trained_series
 
 SERIES_QUERIES = ("period=daily&limit=2", "period=daily&limit=30",
                   "period=weekly&limit=26", "period=monthly&limit=24")
 
 
 def frontend_urls() -> list[str]:
-    urls = ["/api/catalog", "/api/policies"]
+    urls = ["/api/catalog", "/api/policies", *(f"/api/home/{grade}" for grade in BOTH)]
     for crop, grade in trained_series():
         base = f"{crop}/{grade}"
         urls += [f"/api/series/{base}?{q}" for q in SERIES_QUERIES]
@@ -38,7 +38,7 @@ def export(db_path: Path, out_dir: Path) -> int:
             response.raise_for_status()
             target = out_dir / static_path(url)
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(json.dumps(response.json(), ensure_ascii=False), encoding="utf-8")
+            target.write_text(json.dumps(response.json(), ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
             written += 1
     return written
 

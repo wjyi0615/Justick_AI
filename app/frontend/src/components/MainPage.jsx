@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { grades, hasGrade, useCatalog } from '../data/produce';
-import { asset, getJSON, isPreviousDay, SITE_TITLE, useTitle } from '../lib/api';
+import { asset, isPreviousDay, SITE_TITLE, useRequest, useTitle } from '../lib/api';
 import PolicyStrip from './PolicyStrip';
 import PriceCard from './PriceCard';
 import SearchForm from './SearchForm';
@@ -8,34 +8,23 @@ import WeatherBox from './WeatherBox';
 import RequestState from './RequestState';
 import './MainPage.css';
 
+// One day per entry, as the card reads them; the intake is only needed for the latest day.
+const homeRows = ({ date, price, intake, usual_intake }) =>
+  date.map((label, index) => ({ label, price: price[index], ...(index === date.length - 1 && { intake, usual_intake }) }));
+
 export default function MainPage() {
   useTitle(SITE_TITLE);
   const [grade, setGrade] = useState('special');
   const [picked, setGroup] = useState('');
-  const [market, setMarket] = useState({});
-  const [attempt, setAttempt] = useState(0);
   const catalog = useCatalog();
   // A grade a crop barely trades in (onion 상 on katSale) is never published, so it has no card.
   const shown = (catalog.items || []).filter(item => hasGrade(item, grade));
-  useEffect(() => {
-    if (!catalog.items) return;
-    const controller = new AbortController();
-    setMarket({ grade, loading: true });
-    const base = item => `${item.key}/${grade.toUpperCase()}`;
-    Promise.all([
-      Promise.allSettled(shown.map(item => getJSON(`/api/series/${base(item)}?period=daily&limit=30`, controller.signal))),
-      // A missing forecast or usual price only hides its line on the card; prices still show.
-      Promise.allSettled(shown.map(item => getJSON(`/api/forecast/${base(item)}`, controller.signal))),
-      Promise.allSettled(shown.map(item => getJSON(`/api/usual/${base(item)}`, controller.signal))),
-    ]).then(([results, forecasts, usual]) => { if (!controller.signal.aborted) setMarket({ grade, results, forecasts, usual }); });
-    return () => controller.abort();
-  }, [catalog.items, grade, attempt]);
+  const market = useRequest(`/api/home/${grade.toUpperCase()}`);
+  const cards = new Map((market.data || []).map(({ key, ...card }) => [key, { ...card, rows: homeRows(card) }]));
   const groups = [...new Set(shown.map(item => item.group))];
   const group = groups.includes(picked) ? picked : '';
-  const results = market.grade === grade ? market.results : undefined;
-  const dates = [...new Set((results || []).flatMap(result => result.status === 'fulfilled' && result.value.length ? [result.value.at(-1).label] : []))];
-  const priced = (results || []).filter(result => result.status === 'fulfilled' && result.value.length > 1);
-  const failed = results?.some(result => result.status === 'rejected');
+  const priced = [...cards.values()].filter(card => card.rows.length > 1);
+  const dates = [...new Set([...cards.values()].map(card => card.date.at(-1)))];
 
   return <div className="main-page">
     <section className="intro">
@@ -59,10 +48,10 @@ export default function MainPage() {
           </button>)}
         </div>}
         {!catalog.items && <RequestState request={{ ...catalog, loading: !catalog.error }} />}
-        {failed && <div className="market-error" role="alert">일부 가격을 불러오지 못했습니다. <button onClick={() => setAttempt(n => n + 1)}>다시 시도</button></div>}
-        {priced.length > 0 && <div className="change-basis">등락: {priced.every(result => isPreviousDay(result.value)) ? '전일대비' : '이전 관측대비'} · 평소 비교: 최근 5일 가격</div>}
+        {market.error && <div className="market-error" role="alert">가격을 불러오지 못했습니다. <button onClick={market.retry}>다시 시도</button></div>}
+        {priced.length > 0 && <div className="change-basis">등락: {priced.every(card => isPreviousDay(card.rows)) ? '전일대비' : '이전 관측대비'} · 평소 비교: 최근 5일 가격</div>}
         <div className="card-grid" aria-label="농산물 가격 목록">
-          {shown.map((item, index) => (!group || item.group === group) && <PriceCard key={item.key} item={item} grade={grade} rows={results?.[index].value} forecast={market.grade === grade ? market.forecasts?.[index].value : undefined} usual={market.grade === grade ? market.usual?.[index].value : undefined} error={results?.[index].status === 'rejected'} loading={!results} />)}
+          {shown.filter(item => !group || item.group === group).map(item => <PriceCard key={item.key} item={item} grade={grade} {...cards.get(item.key)} error={market.error} loading={market.loading} />)}
         </div>
       </div>
       <div className="side-boxes">

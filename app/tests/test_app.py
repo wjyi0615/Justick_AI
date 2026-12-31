@@ -83,9 +83,32 @@ def test_static_export_mirrors_api_responses(tmp_path):
     assert export(db, out) == len(frontend_urls()) - 2 * (len(trained_series()) - 1)
     assert static_path("/api/series/cabbage/HIGH?period=daily&limit=2") == "api/series/cabbage/HIGH/period-daily_limit-2.json"
     with TestClient(create_app(db)) as client:
-        for url in ("/api/series/cabbage/HIGH?period=daily&limit=2", "/api/forecast/cabbage/HIGH"):
+        for url in ("/api/series/cabbage/HIGH?period=daily&limit=2", "/api/forecast/cabbage/HIGH", "/api/home/HIGH"):
             assert json.loads((out / static_path(url)).read_text(encoding="utf-8")) == client.get(url).json()
     assert not (out / static_path("/api/forecast/onion/HIGH")).exists()
+
+
+def test_home_holds_every_published_card_with_only_what_it_shows(tmp_path):
+    path = tmp_path / "demo.db"
+    series, meta, _, _ = bundle(date="2025-06-30")
+    series = pd.DataFrame({"date": pd.date_range("2025-05-01", "2025-06-30"), "avg_price": range(1000, 1061),
+                           "intake": [100.0] * 60 + [10.0]})
+    week = {"horizons": [1, 2, 3, 4, 5, 6, 7], "decision": "xgboost"}
+    meta["selection"] = {"blocks": {"1-7": week, "14": {"horizons": [14], "decision": "persistence"}}}
+    forecast = pd.DataFrame({"year": 2025, "month": 7, "day": [1, 7, 14], "avg_price": [1070, 1080, 1090],
+                             "horizon_days": [1, 7, 14]})
+    publish(path, [(series, meta, forecast, NO_BACKTEST)])
+    with TestClient(create_app(path)) as client:
+        [card] = client.get("/api/home/HIGH").json()
+        daily = client.get("/api/series/cabbage/HIGH?period=daily&limit=30").json()
+        usual = client.get("/api/usual/cabbage/HIGH").json()
+        assert client.get("/api/home/SPECIAL").json() == []
+    assert card == {"key": "cabbage", "date": [row["label"] for row in daily], "price": [row["price"] for row in daily],
+                    "intake": 10.0, "usual_intake": 100.0,
+                    "forecast": {"forecasts": [{"horizon": 7, "date": "2025-07-07", "price": 1080}],
+                                 "selection": {"blocks": {"1-7": week}}},
+                    "usual": {"now": usual["now"], "usual": usual["usual"]}}
+    assert len(card["date"]) == 30
 
 
 def test_batch_skips_a_series_too_sparse_to_evaluate(tmp_path):
